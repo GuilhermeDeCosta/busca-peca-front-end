@@ -89,6 +89,13 @@ Para parar o servidor, clique em **Port: 5500** na mesma barra.
 - **Não abra o HTML com duplo clique.** O site usa módulos JavaScript e só funciona por um servidor local (Live Server).
 - **Use sempre `localhost`, nunca `127.0.0.1`.** O navegador trata os dois como sites diferentes e o cookie de login não é enviado.
 - **A porta precisa ser 5500.** É o endereço liberado no back-end (variável `FRONT_ORIGEM`). Quem usar outro servidor, como o do IntelliJ (porta 63342), precisa ajustar `FRONT_ORIGEM` no back-end.
+- **O endereço da API fica só em `js/config.js`.** Não escreva `localhost:8080` em nenhum outro arquivo. Toda página nova precisa ter `<script src=".../js/config.js"></script>` no `<head>`, antes dos outros scripts.
+
+### 8. Site publicado (Vercel)
+
+- No site publicado, o `js/config.js` usa `API_URL = "/api"`. O `vercel.json` repassa `/api/...` para a API no Railway (`https://busca-peca-api-production.up.railway.app/api/...`). Com isso, o cookie de login fica no endereço do site.
+- Todo push na `main` publica o site sozinho. As outras branches geram um endereço de prévia, mas nele o login e as compras **não funcionam**: o back-end só aceita a origem cadastrada em `FRONT_ORIGEM` no Railway. Teste sempre no endereço principal do projeto.
+- Rotas que o back-end ainda não tem continuam simuladas. Em cada arquivo de `js/services/`, `USAR_SIMULACAO = false` liga a API. As constantes `SIMULAR_FORA_DO_MVP`, `SIMULAR_BUSCAS_SALVAS`, `ROTA_MINHAS_COMPRAS_PRONTA` e `FOTOS_DA_PECA_PRONTAS` controlam o que ainda é simulado.
 
 ---
 
@@ -126,7 +133,7 @@ Para parar o servidor, clique em **Port: 5500** na mesma barra.
 | `assets/img/` | logo, ilustrações, imagem padrão de peça sem foto |
 | `assets/favicon/` | ícones do site |
 
-Na raiz ficam `index.html` (página inicial) e `404.html` (página não encontrada).
+Na raiz ficam `index.html` (página inicial), `404.html` (página não encontrada) e `vercel.json` (repasse de `/api` para o Railway no site publicado).
 
 **Regra de nomes:** minúsculas com hífen (`form-peca.html`, `form-peca.js`). Cada página HTML tem um arquivo JS com o mesmo nome na pasta equivalente de `js/pages/`.
 

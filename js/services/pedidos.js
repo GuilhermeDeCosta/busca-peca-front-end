@@ -1,14 +1,14 @@
-<<<<<<< HEAD
 // Serviço de pedidos: uma função por rota de /api/compras e /api/pedidos (Documentação do Back-end v2, seção 5.8).
 // Junta o lado do VENDEDOR (Fluxo C, que já está na main) e o do COMPRADOR (Fluxo A: checkout,
 // confirmação, Meus pedidos e Detalhe do pedido). No merge do Fluxo A com a main, fique com ESTE arquivo.
-=======
-// Serviço de pedidos: uma função por rota de /api/pedidos (Documentação do Back-end v2, seção 5.8).
->>>>>>> origin/main
 //
-// QUANDO A API ESTIVER PRONTA: troque USAR_SIMULACAO para false e apague o bloco
-// "SIMULAÇÃO" do fim do arquivo. listarPedidosRecebidos ainda tem a chamada
-// comentada: descomente as 3 linhas dela.
+// MVP (entrega 01/12): USAR_SIMULACAO = false liga a API nas rotas que JÁ EXISTEM
+// (pedidos da loja, detalhe, mudanças de status, checkout, compra e cancelar).
+// Continuam simuladas, de propósito:
+//   - SIMULAR_FORA_DO_MVP: avaliar loja e relatar problema (BP1-172, 173), rastreio e recibo;
+//   - ROTA_MINHAS_COMPRAS_PRONTA = false: GET /compras (Pedro está fazendo). Quando ela
+//     estiver publicada no Railway, troque para true. Confira com o Pedro se a página
+//     da resposta começa em 0 ou em 1 (as outras listas da API começam em 1).
 //
 // Status do pedido (ADR-009): AGUARDANDO_ACEITE → ACEITO ou RECUSADO →
 // EM_PREPARACAO → PRONTO_RETIRADA ou EM_ENTREGA → CONCLUIDO; CANCELADO antes do envio.
@@ -17,7 +17,9 @@
 import { api } from '../api.js';
 import { esperar, pedidosSimulados } from './simulacao.js';
 
-export const USAR_SIMULACAO = true;
+export const USAR_SIMULACAO = false;
+const SIMULAR_FORA_DO_MVP = true;
+const ROTA_MINHAS_COMPRAS_PRONTA = false;
 
 /**
  * GET /api/pedidos?loja=minha&status= — pedidos recebidos pela loja (BP1-26).
@@ -35,9 +37,9 @@ export async function listarPedidosRecebidos({ status = '', pagina = 1, tamanho 
       pagina,
     };
   }
-  // const params = new URLSearchParams({ loja: 'minha', pagina, tamanho });
-  // if (status) params.set('status', status);
-  // return api.get(`/pedidos?${params}`);
+  const params = new URLSearchParams({ loja: 'minha', pagina, tamanho });
+  if (status) params.set('status', status);
+  return api.get(`/pedidos?${params}`);
 }
 
 /**
@@ -62,11 +64,8 @@ export async function listarPedidosRecebidos({ status = '', pagina = 1, tamanho 
  */
 export async function obterPedido(idPedido) {
   if (USAR_SIMULACAO) {
-<<<<<<< HEAD
     // Pedidos recebidos pela loja (Fluxo C) ficam em detalhesSimulados; os da Ana como compradora, no fim do arquivo
     if (!detalhesSimulados[Number(idPedido)]) return simularPedidoComprador(idPedido);
-=======
->>>>>>> origin/main
     await esperar(500);
     return copia(buscarSimulado(idPedido));
   }
@@ -145,9 +144,8 @@ export function normalizarCodigo(codigo) {
 }
 
 // =========================================================================
-<<<<<<< HEAD
 // FLUXO A (comprador): checkout, confirmação, Meus pedidos e Detalhe do pedido
-// Com a API ligada, troque cada "if (USAR_SIMULACAO) …" pela linha comentada logo abaixo.
+// Checkout, compra e cancelar já usam a API; listarCompras espera a rota GET /compras.
 // =========================================================================
 
 /**
@@ -193,7 +191,7 @@ export async function obterCompra(idCompra) {
  * @param {{ q?: string, status?: string, de?: string, ate?: string, pagina?: number, tamanho?: number }} filtros
  */
 export async function listarCompras({ q = '', status = '', de = '', ate = '', pagina = 0, tamanho = 6 } = {}) {
-  if (USAR_SIMULACAO) return simularListarCompras({ q, status, de, ate, pagina, tamanho });
+  if (USAR_SIMULACAO || !ROTA_MINHAS_COMPRAS_PRONTA) return simularListarCompras({ q, status, de, ate, pagina, tamanho });
   const params = new URLSearchParams({ pagina, tamanho });
   Object.entries({ q, status, de, ate }).forEach(([chave, valor]) => { if (valor) params.set(chave, valor); });
   return api.get(`/compras?${params}`);
@@ -238,7 +236,7 @@ export async function confirmarRecebimento(idPedido) {
  * "aspectos" vem do protótipo e NÃO tem coluna na tabela avaliacao: combinar com o time ou tirar daqui.
  */
 export async function avaliarPedido(idPedido, { nota, comentario = '', aspectos = [] }) {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) { // fora do MVP: rota ainda não existe na API
     await esperar(600);
     const o = sobreposicao(idPedido);
     if (o.avaliacao) throw { status: 409, erro: 'JA_AVALIADO', mensagem: 'Este pedido já foi avaliado.' };
@@ -256,7 +254,7 @@ export async function avaliarPedido(idPedido, { nota, comentario = '', aspectos 
  * querDevolucao NÃO tem coluna em problema_pedido: a API pode usar para abrir a devolução (BP1-31). Combinar.
  */
 export async function registrarProblema(idPedido, { tipoProblema, descricao, querDevolucao = false, arquivos = [] }) {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) { // fora do MVP: rota ainda não existe na API
     await esperar(800);
     const o = sobreposicao(idPedido);
     o.problema = { idProblema: 700 + (Number(idPedido) % 100), status: 'ABERTO', tipoProblema, querDevolucao, anexos: arquivos.length };
@@ -276,7 +274,7 @@ export async function registrarProblema(idPedido, { tipoProblema, descricao, que
  * @returns {Promise<{ situacao: string, atualizadaEm: string, previsaoEntrega?: string }>}
  */
 export async function obterRastreio(idPedido) {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) { // fora do MVP: rota ainda não existe na API
     await esperar(500);
     return { situacao: 'Saiu para entrega', atualizadaEm: new Date().toISOString(), previsaoEntrega: new Date(Date.now() + 864e5).toISOString() };
   }
@@ -286,17 +284,14 @@ export async function obterRastreio(idPedido) {
 /**
  * GET /api/pedidos/{id}/recibo — recibo em PDF, a partir de ACEITO (BP1-36).
  * É um arquivo, não JSON: a tela abre o endereço direto (o cookie de login vai junto).
- * O endereço da API repete o de api.js; se ele mudar lá, mude aqui. Na simulação devolve null.
+ * O endereço da API vem de js/config.js. Enquanto a rota não existe, devolve null (botão escondido).
  */
 export function linkRecibo(idPedido) {
-  if (USAR_SIMULACAO) return null;
-  const base = window.location.hostname === 'localhost' ? 'http://localhost:8080/api' : 'https://api.buscapeca.com.br/api';
-  return `${base}/pedidos/${encodeURIComponent(idPedido)}/recibo`;
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return null; // fora do MVP: a rota do recibo ainda não existe
+  return `${window.API_URL}/pedidos/${encodeURIComponent(idPedido)}/recibo`; // endereço de js/config.js
 }
 
 // =========================================================================
-=======
->>>>>>> origin/main
 // SIMULAÇÃO — apagar este bloco quando a API estiver pronta.
 // Os ids são os mesmos de pedidosSimulados (simulacao.js), para os links do
 // painel e de vendas abrirem um pedido. As mudanças ficam em memória.
@@ -379,7 +374,6 @@ async function simularMudanca(idPedido, permitidos, novoStatus, alterar = null, 
   const resumo = pedidosSimulados.find((x) => x.idPedido === p.idPedido);
   if (resumo) resumo.status = novoStatus;
   return copia(p);
-<<<<<<< HEAD
 }
 
 // =========================================================================
@@ -655,6 +649,4 @@ async function simularMudancaComprador(idPedido, permitidos, novoStatus, alterar
   alterar?.(o);
   gravarSobreposicao(idPedido, o);
   return simularPedidoComprador(idPedido);
-=======
->>>>>>> origin/main
 }

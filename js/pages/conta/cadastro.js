@@ -6,8 +6,8 @@
    - A API confere tudo de novo e verifica e-mail repetido (409)
    ========================================================= */
  
-/* Endereço da API (Documentação do Back-end: POST /api/usuarios) */
-const API_URL = 'http://localhost:8080/api';
+/* Endereço da API: vem de js/config.js (POST /api/usuarios) */
+const API_URL = window.API_URL; // definido em js/config.js (único lugar com o endereço da API)
 const TEMPO_LIMITE_MS = 15000;
  
 const form = document.getElementById('form-cadastro');

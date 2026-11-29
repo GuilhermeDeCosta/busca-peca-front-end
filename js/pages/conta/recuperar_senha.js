@@ -6,9 +6,7 @@
     'use strict';
 
     // ---------- Configuração ----------
-    const API_URL = window.location.hostname === 'localhost'
-        ? 'http://localhost:8080/api'
-        : 'https://api.buscapeca.com.br/api';
+    const API_URL = window.API_URL; // definido em js/config.js (único lugar com o endereço da API)
     const TEMPO_LIMITE_MS = 15000; // o front cancela depois de 15 s
     const EMAIL_CONTATO = 'contato@buscapeca.example.com';
 

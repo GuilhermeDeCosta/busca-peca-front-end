@@ -13,7 +13,11 @@ import { api } from '../api.js';
 import { esperar as esperarSimulacao, lojaSimulada, anunciosSimulados, pedidosSimulados, ultimaConversaSimulada,
   gerarVendasDoMes, gerarRecusadosDoMes, gerarMetricasDoMes } from './simulacao.js';
 
-const USAR_SIMULACAO = true;
+const USAR_SIMULACAO = false; // MVP: POST /lojas, GET /lojas/minha e GET /lojas/{id} já existem
+
+// Ainda sem rota na API: salvar configurações, pausar/reativar a loja, vendas, desempenho
+// e avaliações (avaliar loja foi cortado do MVP, BP1-173). Continuam simulados.
+const SIMULAR_FORA_DO_MVP = true;
 
 /**
  * POST /api/lojas — cria a loja e dá ao usuário o papel VENDEDOR (BP1-67).
@@ -24,7 +28,7 @@ const USAR_SIMULACAO = true;
  */
 export async function criarLoja(dados) {
   if (USAR_SIMULACAO) return simularCriarLoja(dados);
-  // return api.post('/lojas', dados);
+  return api.post('/lojas', dados);
 }
 
 /**
@@ -46,7 +50,7 @@ export async function obterMinhaLoja() {
     await esperarSimulacao(300);
     return structuredClone(lojaSimulada);
   }
-  // return api.get('/lojas/minha');
+  return api.get('/lojas/minha');
 }
 
 /**
@@ -60,7 +64,7 @@ export async function obterMinhaLoja() {
  * @returns {Promise<object>} a loja atualizada, no formato de GET /api/lojas/minha
  */
 export async function salvarConfiguracoes(alteracoes) {
-  if (USAR_SIMULACAO) return simularSalvarConfiguracoes(alteracoes);
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return simularSalvarConfiguracoes(alteracoes);
 
   const { dados, metodosPagamento, logo, banner } = alteracoes;
   await api.put('/lojas/minha', dados);
@@ -80,13 +84,13 @@ export async function salvarConfiguracoes(alteracoes) {
 
 /** Pausa a loja: anúncios saem da busca e novos pedidos ficam bloqueados. Rota a criar: PATCH /api/lojas/minha/pausar */
 export async function pausarLoja() {
-  if (USAR_SIMULACAO) return simularStatusLoja(false);
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return simularStatusLoja(false);
   return api.patch('/lojas/minha/pausar');
 }
 
 /** Reativa a loja. Rota a criar: PATCH /api/lojas/minha/reativar */
 export async function reativarLoja() {
-  if (USAR_SIMULACAO) return simularStatusLoja(true);
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return simularStatusLoja(true);
   return api.patch('/lojas/minha/reativar');
 }
 
@@ -101,7 +105,28 @@ export async function reativarLoja() {
  */
 export async function obterPainel() {
   if (USAR_SIMULACAO) return simularPainel();
-  // return api.get('/lojas/minha/painel');
+  return montarPainel();
+}
+
+// Ainda não existe GET /lojas/minha/painel: monta o painel com as rotas que já existem.
+// Os totais vêm do totalRegistros das listas (tamanho=1 só para contar).
+// A última conversa fica vazia (chat cortado do MVP, BP1-170, 171).
+// 403 aqui = a conta ainda não tem loja; a tela mostra o erro com o link para criar.
+async function montarPainel() {
+  const contar = (rota) => api.get(rota).then((r) => r.totalRegistros ?? 0);
+  const [loja, anunciosAtivos, baixos, pedidosRecebidos, aguardandoAceite] = await Promise.all([
+    api.get('/lojas/minha'),
+    contar('/pecas?loja=minha&status=ATIVO&pagina=1&tamanho=1'),
+    api.get('/pecas?loja=minha&status=ATIVO&estoque=BAIXO&pagina=1&tamanho=5'),
+    contar('/pedidos?loja=minha&pagina=1&tamanho=1'),
+    contar('/pedidos?loja=minha&status=AGUARDANDO_ACEITE&pagina=1&tamanho=1'),
+  ]);
+  return {
+    loja,
+    indicadores: { anunciosAtivos, baixoEstoque: baixos.totalRegistros ?? 0, pedidosRecebidos, aguardandoAceite },
+    alertasEstoque: (baixos.itens || []).map(({ idPeca, titulo, quantidadeEstoque }) => ({ idPeca, titulo, quantidadeEstoque })),
+    ultimaConversa: null,
+  };
 }
 
 /**
@@ -115,7 +140,7 @@ export async function obterPainel() {
  * }>}
  */
 export async function obterVendas({ de, ate, pagina = 1, tamanho = 5 }) {
-  if (USAR_SIMULACAO) return simularVendas({ de, pagina, tamanho });
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return simularVendas({ de, pagina, tamanho });
   // return api.get(`/lojas/minha/vendas?${new URLSearchParams({ de, ate, pagina, tamanho })}`);
 }
 
@@ -129,7 +154,7 @@ export async function obterVendas({ de, ate, pagina = 1, tamanho = 5 }) {
  * }>}
  */
 export async function obterDesempenho({ de, ate }) {
-  if (USAR_SIMULACAO) return simularDesempenho({ de });
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) return simularDesempenho({ de });
   // return api.get(`/lojas/minha/desempenho?${new URLSearchParams({ de, ate })}`);
 }
 
@@ -190,6 +215,14 @@ async function simularPainel() {
 
 async function simularSalvarConfiguracoes({ dados, metodosPagamento, logo, banner }) {
   await esperarSimulacao(900);
+  if (!USAR_SIMULACAO) {
+    // MVP: ainda não existe PUT /lojas/minha. Mostra o que foi digitado sobre a loja real,
+    // mas NADA é gravado (ao recarregar a página, volta o que está na API).
+    console.warn('[MVP] Configurações da loja ainda não são gravadas na API (PUT /lojas/minha a criar).');
+    const atual = await api.get('/lojas/minha');
+    return { ...atual, ...dados, metodosPagamento: [...metodosPagamento],
+      cidade: dados.endereco?.cidade ?? atual.cidade, estado: dados.endereco?.estado ?? atual.estado };
+  }
   console.info('[simulação] salvar configurações', { dados, metodosPagamento, logo, banner });
   // Para testar o erro da API, salve com o nome da loja começando por "erro".
   if (dados.nomeLoja.toLowerCase().startsWith('erro')) {
@@ -209,6 +242,10 @@ async function simularSalvarConfiguracoes({ dados, metodosPagamento, logo, banne
 
 async function simularStatusLoja(ativa) {
   await esperarSimulacao(600);
+  if (!USAR_SIMULACAO) {
+    console.warn('[MVP] Pausar/reativar a loja ainda não existe na API; nada foi gravado.');
+    return { ...(await api.get('/lojas/minha')), ativa };
+  }
   lojaSimulada.ativa = ativa;
   return structuredClone(lojaSimulada);
 }
@@ -267,7 +304,7 @@ export async function obterLojaPublica(idLoja) {
     if (!loja) throw { status: 404, erro: 'NAO_ENCONTRADO', mensagem: 'Loja não encontrada.' };
     return structuredClone(loja);
   }
-  // return api.get(`/lojas/${idLoja}`);
+  return api.get(`/lojas/${idLoja}`);
 }
 
 /**
@@ -276,6 +313,8 @@ export async function obterLojaPublica(idLoja) {
  *   pagina, tamanho, totalRegistros, totalPaginas }>}
  */
 export async function listarAvaliacoesLoja(idLoja, { pagina = 1, tamanho = 3 } = {}) {
+  // Avaliar loja foi cortado do MVP (BP1-173): sem rota na API, a loja aparece sem avaliações
+  if (!USAR_SIMULACAO && SIMULAR_FORA_DO_MVP) return { itens: [], pagina, tamanho, totalRegistros: 0, totalPaginas: 1 };
   if (USAR_SIMULACAO) {
     const { avaliacoesSimuladas } = await import('./simulacao-busca.js');
     await esperarSimulacao(300);

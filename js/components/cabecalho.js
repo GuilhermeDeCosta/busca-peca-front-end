@@ -26,9 +26,7 @@
     // Assim os links funcionam em qualquer pasta de pages/.
     const RAIZ = new URL('../../', document.currentScript.src).href;
 
-    const API_URL = window.location.hostname === 'localhost'
-        ? 'http://localhost:8080/api'
-        : 'https://api.buscapeca.com.br/api';
+    const API_URL = window.API_URL; // definido em js/config.js (único lugar com o endereço da API)
 
     const TEMPO_LIMITE_MS = 15000;
     const CHAVE_LOCALIZACAO = 'bp:localizacao'; // sessionStorage: filtro de busca, sem dado pessoal

@@ -147,6 +147,7 @@
 
     @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto !important; } }
   </style>
+  <script src="../../js/config.js"></script> <!-- endereço da API: carregar antes dos outros scripts -->
 </head>
 <body class="d-flex flex-column min-vh-100">
 
@@ -611,7 +612,7 @@
                   </template>
                 </ul>
 
-                <div class="area-envio mb-2" :class="{ arrastando, cheia: !vagasFotos }"
+                <div class="area-envio mb-2" x-show="fotosProntas" :class="{ arrastando, cheia: !vagasFotos }"
                      @dragover.prevent="arrastando = Boolean(vagasFotos)" @dragleave.prevent="arrastando = false"
                      @drop.prevent="aoSoltarArquivos($event)">
                   <i class="bi bi-upload fs-4 text-secondary" aria-hidden="true"></i>
@@ -622,7 +623,7 @@
                           :disabled="!vagasFotos" aria-describedby="erro-fotos">Escolher arquivos</button>
                 </div>
                 <div id="erro-fotos" class="small text-danger mb-2" role="alert" x-show="erroFotos || erros.fotos" x-cloak x-text="erroFotos || erros.fotos"></div>
-                <p class="small text-secondary mb-0">Use imagens próprias e nítidas da peça que você vai entregar.</p>
+                <p class="small text-secondary mb-0" x-show="fotosProntas">Use imagens próprias e nítidas da peça que você vai entregar.</p>
               </div>
             </section>
 

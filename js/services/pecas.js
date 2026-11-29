@@ -5,10 +5,17 @@
 //   2. Troque USAR_SIMULACAO para false e apague o import de ./simulacao.js.
 //   3. Apague as funções simular*() do fim do arquivo.
 
-// import { api } from '../api.js';
+import { api } from '../api.js';
 import { esperar, anunciosSimulados, pedidosSimulados, referenciasSimuladas, gerarHistoricoPreco } from './simulacao.js';
 
-const USAR_SIMULACAO = true;
+const USAR_SIMULACAO = false; // MVP: rotas de /api/pecas que já existem
+
+// Fotos da peça (BP1-142, Douglas): enquanto POST /pecas/{id}/fotos não estiver no Railway,
+// o anúncio é salvo sem fotos e sai com a imagem padrão. Quando a rota sair, troque para true.
+export const FOTOS_DA_PECA_PRONTAS = false;
+
+// Cortados do MVP: "outras lojas"/alternativas (comparar, BP1-154) e aviso de disponibilidade.
+const SIMULAR_FORA_DO_MVP = true;
 
 /**
  * GET /api/pecas?loja=minha — anúncios da própria loja, com filtros e paginação (BP1-42, 44, 46).
@@ -17,9 +24,9 @@ const USAR_SIMULACAO = true;
  */
 export async function listarMeusAnuncios(filtros = {}) {
   if (USAR_SIMULACAO) return simularListar(filtros);
-  // const params = new URLSearchParams({ loja: 'minha' });
-  // Object.entries(filtros).forEach(([chave, valor]) => { if (valor !== '' && valor != null) params.set(chave, valor); });
-  // return api.get(`/pecas?${params}`);
+  const params = new URLSearchParams({ loja: 'minha' });
+  Object.entries(filtros).forEach(([chave, valor]) => { if (valor !== '' && valor != null) params.set(chave, valor); });
+  return api.get(`/pecas?${params}`);
 }
 
 /**
@@ -29,7 +36,7 @@ export async function listarMeusAnuncios(filtros = {}) {
  */
 export async function pausarAnuncio(idPeca) {
   if (USAR_SIMULACAO) return simularMudarStatus(idPeca, 'PAUSADO');
-  // return api.patch(`/pecas/${idPeca}/pausar`);
+  return api.patch(`/pecas/${idPeca}/pausar`);
 }
 
 /**
@@ -39,7 +46,7 @@ export async function pausarAnuncio(idPeca) {
  */
 export async function reativarAnuncio(idPeca) {
   if (USAR_SIMULACAO) return simularMudarStatus(idPeca, 'ATIVO');
-  // return api.patch(`/pecas/${idPeca}/reativar`);
+  return api.patch(`/pecas/${idPeca}/reativar`);
 }
 
 /**
@@ -51,7 +58,7 @@ export async function reativarAnuncio(idPeca) {
  */
 export async function excluirAnuncio(idPeca) {
   if (USAR_SIMULACAO) return simularExcluir(idPeca);
-  // return api.delete(`/pecas/${idPeca}`);
+  return api.delete(`/pecas/${idPeca}`);
 }
 
 /**
@@ -84,7 +91,8 @@ export async function consultarReferencia(tipo, codigo, { signal } = {}) {
 
   try {
     if (USAR_SIMULACAO) return await simularReferencia(tipo, codigo, controle.signal);
-    // api.js precisa repassar o signal ao fetch: fetch(url, { ..., signal })
+    // O api.js repassa o signal ao fetch: "Continuar com preenchimento manual" cancela a chamada.
+    // Enquanto a rota não estiver no Railway (Pedro), a API responde 404 e a tela segue no manual.
     return await api.get(`/pecas/autopreenchimento?${new URLSearchParams({ tipo, codigo })}`, { signal: controle.signal });
   } catch (erro) {
     if (signal?.aborted) throw { status: 0, erro: 'CANCELADA' };
@@ -130,6 +138,9 @@ export async function salvarAnuncio(anuncio) {
 
   await api.put(`/pecas/${id}/compatibilidades`, { aplicacoes });
 
+  // Sem a rota de fotos na API (BP1-142), para aqui: o anúncio fica com a imagem padrão
+  if (!FOTOS_DA_PECA_PRONTAS) return { idPeca: id, salvoEm: peca.atualizadoEm || new Date().toISOString() };
+
   for (const idFoto of fotosRemovidas) await api.delete(`/pecas/${id}/fotos/${idFoto}`);
 
   const novas = fotos.filter((f) => f.arquivo);
@@ -158,7 +169,7 @@ export async function obterHistoricoPreco(idPeca) {
     await esperar(350);
     return gerarHistoricoPreco(idPeca);
   }
-  // return api.get(`/pecas/${idPeca}/historico-preco`);
+  return api.get(`/pecas/${idPeca}/historico-preco`);
 }
 
 // ---------------------------------------------------------------------------
@@ -302,7 +313,40 @@ async function simularSalvar({ idPeca, dados, aplicacoes, fotos, status }) {
  */
 export async function obterPeca(idPeca, local = {}) {
   if (USAR_SIMULACAO) return simularObterPecaPublica(idPeca, local);
-  // return api.get(`/pecas/${idPeca}${parametrosDeLocal(local)}`);
+  const peca = await api.get(`/pecas/${idPeca}${parametrosDeLocal(local)}`);
+  return completarPecaPublica(peca);
+}
+
+// A API (PecaResponse) devolve só idLoja e idCategoria. A tela de detalhe precisa da loja
+// (nome, cidade, retirada, formas de pagamento) e do nome da categoria: busca as duas e junta.
+// Se uma delas falhar, a tela mostra o que tiver (os textos já tratam campo vazio).
+async function completarPecaPublica(peca) {
+  const [loja, categorias] = await Promise.allSettled([
+    peca.idLoja ? api.get(`/lojas/${peca.idLoja}`) : Promise.resolve(null),
+    peca.idCategoria ? api.get('/categorias') : Promise.resolve([]),
+  ]);
+  const l = loja.status === 'fulfilled' ? loja.value : null;
+  return {
+    ...peca,
+    fotos: peca.fotos || [],
+    aplicacoes: peca.aplicacoes || [],
+    loja: peca.loja || (l && {
+      idLoja: l.idLoja, nomeLoja: l.nomeLoja, avaliacaoMedia: l.avaliacaoMedia, cidade: l.cidade, estado: l.estado,
+      retiradaBalcao: l.retiradaBalcao, motoboyProprio: l.motoboyProprio, entregaCombinar: l.entregaCombinar,
+      formasPagamento: l.metodosPagamento || [],
+    }) || { idLoja: peca.idLoja },
+    categoria: peca.categoria || acharCategoria(categorias.status === 'fulfilled' ? categorias.value : [], peca.idCategoria),
+  };
+}
+
+// Procura o id na árvore de categorias e devolve { idCategoria, nome, pai }
+function acharCategoria(arvore, idCategoria, pai = null) {
+  for (const c of arvore || []) {
+    if (c.idCategoria === idCategoria) return { idCategoria: c.idCategoria, nome: c.nome, pai };
+    const achada = acharCategoria(c.subcategorias, idCategoria, { idCategoria: c.idCategoria, nome: c.nome });
+    if (achada) return achada;
+  }
+  return null;
 }
 
 /**
@@ -311,7 +355,8 @@ export async function obterPeca(idPeca, local = {}) {
  */
 export async function listarOfertas(idPeca, local = {}) {
   if (USAR_SIMULACAO) return simularOfertas(idPeca, local);
-  // return api.get(`/pecas/${idPeca}/ofertas${parametrosDeLocal(local)}`);
+  if (SIMULAR_FORA_DO_MVP) return []; // fora do MVP (comparar lojas): a seção fica vazia
+  return api.get(`/pecas/${idPeca}/ofertas${parametrosDeLocal(local)}`);
 }
 
 /**
@@ -320,7 +365,8 @@ export async function listarOfertas(idPeca, local = {}) {
  */
 export async function listarAlternativas(idPeca, local = {}) {
   if (USAR_SIMULACAO) return simularAlternativas(idPeca, local);
-  // return api.get(`/pecas/${idPeca}/alternativas${parametrosDeLocal(local)}`);
+  if (SIMULAR_FORA_DO_MVP) return []; // fora do MVP: a seção fica vazia
+  return api.get(`/pecas/${idPeca}/alternativas${parametrosDeLocal(local)}`);
 }
 
 /**
@@ -328,8 +374,8 @@ export async function listarAlternativas(idPeca, local = {}) {
  * DELETE na mesma rota cancela o aviso. Acesso: logado.
  */
 export async function pedirAvisoDisponibilidade(idPeca) {
-  if (USAR_SIMULACAO) { await esperar(300); return null; }
-  // return api.post(`/pecas/${idPeca}/aviso-disponibilidade`, {});
+  if (USAR_SIMULACAO || SIMULAR_FORA_DO_MVP) { await esperar(300); return null; } // rota ainda não existe na API
+  return api.post(`/pecas/${idPeca}/aviso-disponibilidade`, {});
 }
 
 // "?cep=13010110" ou "?lat=..&lng=.." (só o que estiver preenchido)

@@ -5,7 +5,7 @@
 // Acesso: vendedor. Casos de uso: BP1-3, 9, 45, 46, 47, 63.
 // Autopreenchimento por código: tempo limite, cancelamento e volta ao manual (BP1-9, BP1-63, ADR-002, ADR-012).
 import { obterMinhaLoja } from '../../services/lojas.js';
-import { consultarReferencia, TEMPO_LIMITE_CONSULTA_MS, obterPecaParaEdicao, salvarAnuncio, pausarAnuncio, reativarAnuncio, excluirAnuncio } from '../../services/pecas.js';
+import { consultarReferencia, TEMPO_LIMITE_CONSULTA_MS, obterPecaParaEdicao, salvarAnuncio, pausarAnuncio, reativarAnuncio, excluirAnuncio, FOTOS_DA_PECA_PRONTAS } from '../../services/pecas.js';
 import { listarCategorias, listarMarcasVeiculo, listarModelos, listarMarcasPeca } from '../../services/catalogo.js';
 import { mascararMoeda, moedaParaNumero, numeroParaMoeda, somenteDigitos } from '../../utils/mascaras.js';
 import { validarCodigoPeca } from '../../utils/validacoes.js';
@@ -13,7 +13,9 @@ import { formatarMoeda, pluralizarDiasUteis } from '../../utils/formatacao.js';
 import { confirmacaoStatus, mensagemSucessoStatus, avisoErroStatus, confirmacaoExclusao } from '../../utils/status-anuncio.js';
 // import { exigirPapel } from '../../auth.js'; // ativar quando auth.js existir
 
-const FOTOS_MINIMAS = 5; // BP1-47: pelo menos cinco fotos
+// BP1-47: pelo menos cinco fotos. Enquanto o envio de fotos (BP1-142) não está na API,
+// a foto é opcional e o anúncio sai com a imagem padrão (decisão do MVP).
+const FOTOS_MINIMAS = FOTOS_DA_PECA_PRONTAS ? 5 : 0;
 const FOTOS_MAXIMAS = 5; // limite do protótipo; aumente aqui se a regra mudar
 const TAMANHO_MAXIMO_FOTO = 5 * 1024 * 1024; // 5 MB
 const TIPOS_FOTO = ['image/jpeg', 'image/png'];
@@ -84,6 +86,8 @@ function formularioVazio() {
 
 function paginaFormPeca() {
   return {
+    fotosProntas: FOTOS_DA_PECA_PRONTAS, // false: esconde o envio de fotos (BP1-142 ainda não está na API)
+
     // Opções dos selects
     condicoes: CONDICOES,
     origens: ORIGENS,
@@ -448,6 +452,7 @@ function paginaFormPeca() {
     },
     get resumoFotos() {
       const n = this.fotos.length;
+      if (!FOTOS_DA_PECA_PRONTAS) return 'Por enquanto o anúncio é publicado com a imagem padrão. O envio de fotos chega em breve.';
       return `${n} de ${FOTOS_MINIMAS} fotos adicionadas. A primeira será a capa. Mostre a peça inteira, conectores, código e embalagem.`;
     },
     rotuloFoto(indice) {
@@ -530,7 +535,9 @@ function paginaFormPeca() {
       return [
         { texto: 'Código e compatibilidade conferidos', ok: Boolean(f.codigoOem && this.aplicacoes.length) },
         { texto: 'Preço e estoque atualizados', ok: moedaParaNumero(f.preco) > 0 && f.quantidade !== '' },
-        { texto: `${FOTOS_MINIMAS} fotos da peça adicionadas`, ok: this.fotos.length >= FOTOS_MINIMAS },
+        FOTOS_DA_PECA_PRONTAS
+          ? { texto: `${FOTOS_MINIMAS} fotos da peça adicionadas`, ok: this.fotos.length >= FOTOS_MINIMAS }
+          : { texto: 'Imagem padrão no anúncio (fotos chegam em breve)', ok: true },
         { texto: 'Condição e origem informadas', ok: Boolean(f.condicao && f.origem) },
       ];
     },
@@ -585,8 +592,8 @@ function paginaFormPeca() {
         codigoEan: f.codigoEan || null,
         codigoSku: f.codigoSku || null,
         caracteristicas: f.caracteristicas.trim() || null,
-        condicao: f.condicao,
-        origem: f.origem,
+        condicao: f.condicao || null, // rascunho pode ir sem condição/origem; "" a API recusaria
+        origem: f.origem || null,
         preco: moedaParaNumero(f.preco),
         quantidadeEstoque: f.quantidade === '' ? 0 : Number(f.quantidade),
         prontaEntrega: f.disponibilidade === 'PRONTA',

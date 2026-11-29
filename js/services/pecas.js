@@ -136,7 +136,14 @@ export async function salvarAnuncio(anuncio) {
   const peca = idPeca ? await api.put(`/pecas/${idPeca}`, corpo) : await api.post('/pecas', corpo);
   const id = peca.idPeca;
 
-  await api.put(`/pecas/${id}/compatibilidades`, { aplicacoes });
+  try {
+    await api.put(`/pecas/${id}/compatibilidades`, { aplicacoes });
+  } catch (erro) {
+    // A peça já foi criada no POST: devolve o id junto com o erro para a tela
+    // passar a editar este anúncio. Sem isso, salvar de novo criava outro anúncio igual.
+    if (erro && typeof erro === 'object') erro.idPeca = id;
+    throw erro;
+  }
 
   // Sem a rota de fotos na API (BP1-142), para aqui: o anúncio fica com a imagem padrão
   if (!FOTOS_DA_PECA_PRONTAS) return { idPeca: id, salvoEm: peca.atualizadoEm || new Date().toISOString() };

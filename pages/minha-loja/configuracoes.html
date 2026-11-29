@@ -103,6 +103,7 @@
     .rodape a { color: #fff; text-decoration: none; }
   </style>
   <script src="../../js/config.js"></script> <!-- endereço da API: carregar antes dos outros scripts -->
+  <script src="../../js/components/cabecalho.js" defer></script>
 </head>
 <body class="d-flex flex-column min-vh-100">
 
@@ -110,46 +111,7 @@
     Cabeçalho: o componente js/components/cabecalho.js preenche este espaço.
     O conteúdo abaixo é provisório, só para a tela ficar igual ao protótipo.
   -->
-  <header id="cabecalho">
-    <div class="faixa-topo py-1">
-      <div class="container-fluid px-3 px-lg-4 d-flex justify-content-between">
-        <span>Peças certas. Oficinas em movimento.</span>
-        <span class="d-none d-sm-inline">Campinas, SP • <a href="#">Alterar localização</a></span>
-      </div>
-    </div>
-    <div class="bg-white border-bottom">
-      <div class="container-fluid px-3 px-lg-4 d-flex align-items-center gap-3 py-2">
-        <a href="../../index.html" class="marca text-nowrap"><i class="bi bi-gear-wide-connected"></i> BUSCA PEÇAS</a>
-        <form class="flex-grow-1 d-none d-md-block" role="search" action="../busca/resultados.html">
-          <div class="input-group">
-            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
-            <input class="form-control border-start-0" type="search" name="q" placeholder="Busque por peça, OEM, EAN ou SKU" aria-label="Buscar peças">
-          </div>
-        </form>
-        <div class="ms-auto d-flex align-items-center gap-3">
-          <div class="text-end lh-sm d-none d-lg-block small">
-            <span class="text-secondary">Olá, Ana Martins</span><br><strong>Oficina Horizonte</strong>
-          </div>
-          <a href="../conta/favoritos.html" class="text-body fs-5" aria-label="Favoritos"><i class="bi bi-heart"></i></a>
-          <a href="../compra/carrinho.html" class="text-body fs-5 d-flex align-items-center gap-1" aria-label="Carrinho, 3 itens">
-            <i class="bi bi-cart3"></i><span class="contador-carrinho">3</span>
-          </a>
-        </div>
-      </div>
-      <nav class="container-fluid px-3 px-lg-4 d-flex align-items-center menu-principal overflow-auto" aria-label="Menu principal">
-        <ul class="nav flex-nowrap">
-          <li class="nav-item"><a class="nav-link ps-0" href="../../index.html">Início</a></li>
-          <li class="nav-item"><a class="nav-link" href="../busca/resultados.html">Buscar peças</a></li>
-          <li class="nav-item"><a class="nav-link" href="#">Categorias</a></li>
-          <li class="nav-item"><a class="nav-link" href="../conta/favoritos.html">Favoritos</a></li>
-          <li class="nav-item"><a class="nav-link" href="../compra/minhas-compras.html">Meus pedidos</a></li>
-          <li class="nav-item"><a class="nav-link active" aria-current="page" href="painel.html">Minha Loja</a></li>
-          <li class="nav-item"><a class="nav-link" href="../conta/perfil.html">Meu perfil</a></li>
-        </ul>
-        <a href="form-peca.html" class="link-anunciar ms-auto text-nowrap ps-3">+ Anuncie suas peças</a>
-      </nav>
-    </div>
-  </header>
+  <header id="cabecalho" data-ativo="minha-loja"></header>
 
   <main class="config flex-grow-1 py-4" x-data="configuracoesLoja">
     <div class="container-fluid px-3 px-lg-4">

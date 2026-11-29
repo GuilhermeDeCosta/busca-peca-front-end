@@ -9,9 +9,11 @@
 //   POST  /api/pedidos/{id}/confirmar-retirada   confere o código e conclui
 //   PATCH /api/pedidos/{id}/enviar | /concluir   entrega
 //   GET/POST /api/conversas/{id}/mensagens       conversa com o comprador
+//   GET   /api/pedidos/{id}/pagamento            pagamento pelo Mercado Pago, se houver (ADR-016)
 import {
   obterPedido, aceitarPedido, recusarPedido, marcarEmPreparacao, marcarProntoRetirada,
   confirmarRetirada, registrarEnvio, concluirEntrega, normalizarCodigo, USAR_SIMULACAO,
+  obterPagamento, ROTULO_METODO_PAGAMENTO,
 } from '../../services/pedidos.js';
 import {
   abrirConversaDoPedido, listarMensagens, enviarMensagem, marcarConversaComoLida,
@@ -50,6 +52,7 @@ const MODALIDADES_ENVIO = { PROPRIA: 'Entrega própria', MOTOBOY: 'Motoboy', TRA
 const estado = {
   idPedido: null,
   pedido: null,
+  pagamento: null, // pagamento pelo Mercado Pago (ADR-016); null = combinado com o comprador
   idUsuario: null,
   mensagens: [],
   modoRecusa: false,
@@ -203,12 +206,39 @@ function renderizarItens() {
   const totais = `<dl class="lista-dados${itens.length > 1 ? ' lista-dados--separada' : ''}">
       ${linha('Valor dos itens', esc(formatarMoeda(p.valorItens)), 'texto-destaque')}
       ${Number(p.valorFrete) > 0 ? linha('Frete', esc(formatarMoeda(p.valorFrete))) : ''}
+      ${linha('Pagamento', esc(textoPagamento()), estado.pagamento?.status === 'APROVADO' ? 'texto-destaque' : '')}
     </dl>`;
 
   // Com um item só, "Valor dos itens" fica logo depois da quantidade, como no protótipo
   $('itens-pedido').innerHTML = itens.length === 1
     ? html.replace('</dl>', '') + totais.replace(/<dl[^>]*>/, '')
     : html + totais;
+}
+
+// Pagamento pelo Mercado Pago (ADR-016): a loja só acompanha; quem paga é o comprador
+function textoPagamento() {
+  const pg = estado.pagamento;
+  if (!pg) {
+    return estado.pedido?.status === 'AGUARDANDO_ACEITE'
+      ? 'Depois do aceite, o comprador pode pagar pelo Mercado Pago'
+      : 'A combinar com o comprador';
+  }
+  const como = ROTULO_METODO_PAGAMENTO[pg.metodo] ? ` (${ROTULO_METODO_PAGAMENTO[pg.metodo]})` : '';
+  switch (pg.status) {
+    case 'APROVADO': return `Pago pelo Mercado Pago${como}`;
+    case 'PENDENTE': return 'Comprador começou a pagar pelo Mercado Pago (pendente)';
+    case 'EM_ANALISE': return 'Pagamento em análise no Mercado Pago';
+    case 'ESTORNADO': return 'Pagamento estornado pelo Mercado Pago';
+    default: return 'Pagamento online não concluído; combine com o comprador';
+  }
+}
+
+async function lerPagamento() {
+  try {
+    return await obterPagamento(estado.idPedido);
+  } catch {
+    return null;
+  }
 }
 
 function renderizarComprador() {
@@ -623,6 +653,7 @@ function irParaLogin() {
 async function recarregarPedido() {
   try {
     estado.pedido = await obterPedido(estado.idPedido);
+    estado.pagamento = await lerPagamento();
     renderizarPedido();
   } catch (erro) {
     if (erro?.status === 401) irParaLogin();
@@ -633,6 +664,7 @@ async function carregarPedido() {
   renderizarEstado('carregando', 'Pedido', 'Carregando pedido…');
   try {
     estado.pedido = await obterPedido(estado.idPedido);
+    estado.pagamento = await lerPagamento();
     $('etiqueta-status').hidden = false;
     renderizarPedido();
     carregarMensagens();

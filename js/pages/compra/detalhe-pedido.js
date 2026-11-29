@@ -2,6 +2,7 @@
 // Acesso: logado (comprador do pedido). Casos de uso: BP1-27 (acompanhar status), BP1-28 (conversa),
 //   BP1-29 (código de retirada), BP1-30 (cancelar), BP1-33 (rastreio), BP1-36 (recibo), BP1-61 (problema), BP1-15 (avaliar)
 // Rotas: GET /api/pedidos/{id}, PATCH /api/pedidos/{id}/cancelar, PATCH /api/pedidos/{id}/concluir,
+//   GET e POST /api/pedidos/{id}/pagamento (Mercado Pago, ADR-016),
 //   GET /api/pedidos/{id}/rastreio, GET /api/pedidos/{id}/recibo, POST /api/pedidos/{id}/avaliacao,
 //   POST /api/pedidos/{id}/problemas (multipart), /api/conversas (abrir, listar e enviar mensagens)
 //
@@ -13,8 +14,11 @@
 //     relatar problema (menos em recusado ou cancelado) e avaliar a loja (só depois de concluído, uma vez).
 //   - A conversa mostra as últimas mensagens; a primeira mensagem abre a conversa do pedido.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.
+//   - Pagamento (ADR-016): depois do aceite, o comprador pode pagar pelo Mercado Pago (vai para a página
+//     dele e volta para cá) ou combinar com a loja. Ao voltar, a página lê o status de novo.
 import {
   obterPedido, cancelarPedido, confirmarRecebimento, avaliarPedido, registrarProblema, obterRastreio, linkRecibo,
+  iniciarPagamento, obterPagamento, STATUS_PODE_PAGAR, ROTULO_METODO_PAGAMENTO,
 } from '../../services/pedidos.js';
 import { abrirConversaDoPedido, listarMensagens, enviarMensagem, USAR_SIMULACAO as CONVERSA_SIMULADA } from '../../services/conversas.js';
 import { mostrarAviso } from '../../components/aviso.js';
@@ -109,6 +113,12 @@ function paginaDetalhePedido() {
     erroMensagem: '',
     enviandoMensagem: false,
 
+    // Pagamento online (ADR-016)
+    pagamento: null,
+    carregandoPagamento: false,
+    iniciandoPagamento: false,
+    erroPagamento: '',
+
     // Ações
     rastreio: null,
     buscandoRastreio: false,
@@ -142,6 +152,7 @@ function paginaDetalhePedido() {
         this.pedido = await obterPedido(this.idPedido);
         document.title = `Pedido ${this.pedido.codigo} • Busca Peças`;
         this.carregarConversa();
+        this.carregarPagamento();
       } catch (erro) {
         if (erro?.status === 401) { window.location.href = linkLogin(window.location.href); return; }
         // 403 e 404: pedido de outra pessoa ou inexistente (a tela não diferencia, de propósito)
@@ -332,6 +343,70 @@ function paginaDetalhePedido() {
         this.erroMensagem = erro?.campos?.[0]?.mensagem || erro?.mensagem || 'Não foi possível enviar. Tente novamente.';
       } finally {
         this.enviandoMensagem = false;
+      }
+    },
+
+    // ---------- Pagamento online (ADR-016) ----------
+
+    async carregarPagamento() {
+      if (!this.pedido || this.pedido.status === 'AGUARDANDO_ACEITE') return;
+      this.carregandoPagamento = true;
+      try {
+        this.pagamento = await obterPagamento(this.idPedido);
+      } catch {
+        this.pagamento = null; // sem o status do pagamento, a tela segue como "combinar com a loja"
+      } finally {
+        this.carregandoPagamento = false;
+      }
+    },
+    get pagoNaPlataforma() {
+      return this.pagamento?.status === 'APROVADO';
+    },
+    get pagamentoEmAnalise() {
+      return this.pagamento?.status === 'EM_ANALISE';
+    },
+    get pagamentoPendente() {
+      return this.pagamento?.status === 'PENDENTE' && Boolean(this.pagamento.urlCheckout);
+    },
+    get podePagar() {
+      if (!this.pedido || !STATUS_PODE_PAGAR.includes(this.pedido.status) || this.carregandoPagamento) return false;
+      return !this.pagamento || ['PENDENTE', 'RECUSADO', 'CANCELADO'].includes(this.pagamento.status);
+    },
+    get textoPago() {
+      const p = this.pagamento;
+      if (!p) return '';
+      const como = ROTULO_METODO_PAGAMENTO[p.metodo] ? ` com ${ROTULO_METODO_PAGAMENTO[p.metodo]}` : '';
+      const quando = p.dataPagamento ? ` em ${formatarDataHora(p.dataPagamento)}` : '';
+      const teste = p.provedor === 'SIMULADO' ? ' (pagamento simulado)' : ' (ambiente de teste)';
+      return `Pago pelo Mercado Pago${como}${quando}${teste}.`;
+    },
+    get textoPagar() {
+      if (this.pagamento?.status === 'RECUSADO') return 'O pagamento anterior foi recusado. Tente de novo ou combine com a loja.';
+      if (this.pagamento?.status === 'CANCELADO') return 'O pagamento anterior expirou. Tente de novo ou combine com a loja.';
+      if (this.pagamentoPendente) return 'Você começou o pagamento e não terminou. Continue no Mercado Pago ou combine com a loja.';
+      return 'A loja aceitou o pedido. Pague agora com Pix, cartão ou saldo pelo Mercado Pago, ou combine o pagamento com a loja.';
+    },
+    get mostraCombinar() {
+      return !this.pagoNaPlataforma && !this.pagamentoEmAnalise && !this.podePagar
+        && this.pedido?.status !== 'AGUARDANDO_ACEITE' && !this.encerradoSemConcluir;
+    },
+    async pagar() {
+      if (this.iniciandoPagamento) return;
+      this.iniciandoPagamento = true;
+      this.erroPagamento = '';
+      try {
+        const pagamento = await iniciarPagamento(this.idPedido);
+        if (pagamento?.urlCheckout) {
+          window.location.href = pagamento.urlCheckout; // página do Mercado Pago; volta para este pedido
+          return;
+        }
+        this.pagamento = pagamento;
+      } catch (erro) {
+        if (erro?.status === 401) { window.location.href = linkLogin(window.location.href); return; }
+        this.erroPagamento = erro?.mensagem || 'Não foi possível abrir o pagamento agora. Tente de novo ou combine com a loja.';
+        if (erro?.status === 409) { this.carregarPagamento(); this.carregar(); }
+      } finally {
+        this.iniciandoPagamento = false;
       }
     },
 

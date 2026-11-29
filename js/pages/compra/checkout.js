@@ -5,7 +5,7 @@
 //
 // Como funciona (Documentação do Front-end, "Uso do Alpine.js" → Checkout):
 //   - Cada loja escolhe retirada ou entrega a combinar; o endereço só é exigido se alguma loja for entrega.
-//   - O comprador confirma, loja por loja, que leu as condições e que o pagamento é direto (ADR-008).
+//   - O comprador confirma, loja por loja, que leu as condições e como funciona o pagamento (ADR-016).
 //   - "Confirmar pedidos" chama POST /api/compras: a API cria um pedido por loja (ADR-009), confere preço
 //     e estoque de novo e gera o código de retirada. Se algo mudou (409), nada é gravado e o comprador volta ao carrinho.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.

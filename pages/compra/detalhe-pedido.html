@@ -122,10 +122,33 @@
               <p class="pedido-observacao" x-show="pedido.observacao">
                 <span class="fw-bold">Sua observação para a loja:</span> <span x-text="pedido.observacao"></span>
               </p>
-              <p class="carrinho-aviso carrinho-aviso--amarelo mb-0">
-                <i class="bi bi-info-circle" aria-hidden="true"></i>
-                <span>Combine o pagamento diretamente com a loja, fora da plataforma.</span>
-              </p>
+              <!-- Pagamento (ADR-016): Mercado Pago depois do aceite, ou combinado com a loja -->
+              <div aria-live="polite">
+                <p class="carrinho-aviso carrinho-aviso--verde mb-0" x-show="pagoNaPlataforma">
+                  <i class="bi bi-check-circle" aria-hidden="true"></i>
+                  <span x-text="textoPago"></span>
+                </p>
+                <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="pagamentoEmAnalise">
+                  <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                  <span>Pagamento em análise no Mercado Pago. Assim que for aprovado, aparece aqui.</span>
+                </p>
+                <div class="carrinho-aviso carrinho-aviso--amarelo mb-0 d-block" x-show="podePagar">
+                  <p class="mb-2"><i class="bi bi-credit-card" aria-hidden="true"></i> <span x-text="textoPagar"></span></p>
+                  <button type="button" class="btn btn--verde detalhe-botao" @click="pagar()" :disabled="iniciandoPagamento">
+                    <span class="spinner-border spinner-border-sm" x-show="iniciandoPagamento" aria-hidden="true"></span>
+                    <span x-text="iniciandoPagamento ? 'Abrindo o Mercado Pago…' : (pagamentoPendente ? 'Continuar pagamento' : 'Pagar com Mercado Pago')"></span>
+                  </button>
+                  <p class="detalhe-erro mt-2 mb-0" x-show="erroPagamento" x-text="erroPagamento"></p>
+                </div>
+                <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="pedido.status === 'AGUARDANDO_ACEITE'">
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                  <span>Depois que a loja aceitar, você pode pagar pelo Mercado Pago ou combinar o pagamento com a loja.</span>
+                </p>
+                <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="mostraCombinar">
+                  <i class="bi bi-info-circle" aria-hidden="true"></i>
+                  <span>Combine o pagamento diretamente com a loja, fora da plataforma.</span>
+                </p>
+              </div>
             </section>
 
             <!-- ===== Retirada na loja (BP1-29) ===== -->

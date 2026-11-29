@@ -204,7 +204,7 @@
                      :data-pendente="tentouConfirmar && !escolhas[grupo.loja.idLoja].ciente ? 'true' : null"
                      :aria-invalid="tentouConfirmar && !escolhas[grupo.loja.idLoja].ciente ? 'true' : null">
               <label class="form-check-label" :for="`ciente-${grupo.loja.idLoja}`">
-                Li as condições desta loja e entendi que o pagamento é direto com o vendedor.
+                Li as condições desta loja e entendi que o pagamento é feito depois do aceite, pelo Mercado Pago ou direto com o vendedor.
               </label>
             </div>
           </section>
@@ -228,7 +228,7 @@
             <p class="carrinho-resumo__frete">Frete a combinar com cada loja.</p>
             <p class="carrinho-aviso carrinho-aviso--amarelo">
               <i class="bi bi-info-circle" aria-hidden="true"></i>
-              <span>Combine o pagamento diretamente com a loja, fora da plataforma.</span>
+              <span>Nada é cobrado agora. Depois que a loja aceitar, você paga pelo Mercado Pago no detalhe do pedido ou combina com a loja.</span>
             </p>
             <p class="carrinho-resumo__divisao" x-text="avisoDivisao"></p>
 

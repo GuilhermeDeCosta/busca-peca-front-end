@@ -139,6 +139,39 @@ export async function concluirEntrega(idPedido) {
   return api.patch(`/pedidos/${encodeURIComponent(idPedido)}/concluir`);
 }
 
+// ---------- Pagamento online pelo Mercado Pago (ADR-016, BP1-25) ----------
+// Opcional: sem ele, o pagamento continua combinado com a loja. Só depois do aceite da loja.
+
+// Situações em que o comprador pode pagar pela plataforma (mesma regra da API)
+export const STATUS_PODE_PAGAR = ['ACEITO', 'EM_PREPARACAO', 'PRONTO_RETIRADA', 'EM_ENTREGA'];
+
+export const ROTULO_METODO_PAGAMENTO = {
+  PIX: 'Pix',
+  CARTAO_CREDITO: 'cartão de crédito',
+  CARTAO_DEBITO: 'cartão de débito',
+  BOLETO: 'boleto',
+  SALDO_MERCADO_PAGO: 'saldo do Mercado Pago',
+  OUTRO: 'Mercado Pago',
+};
+
+/**
+ * POST /api/pedidos/{id}/pagamento — cria a cobrança e devolve { status, valor, urlCheckout }.
+ * O front leva o comprador para urlCheckout (página do Mercado Pago).
+ */
+export async function iniciarPagamento(idPedido) {
+  return api.post(`/pedidos/${encodeURIComponent(idPedido)}/pagamento`);
+}
+
+/** GET /api/pedidos/{id}/pagamento — null quando o pedido não foi pago pela plataforma (404). */
+export async function obterPagamento(idPedido) {
+  try {
+    return await api.get(`/pedidos/${encodeURIComponent(idPedido)}/pagamento`);
+  } catch (erro) {
+    if (erro?.status === 404) return null;
+    throw erro;
+  }
+}
+
 export function normalizarCodigo(codigo) {
   return String(codigo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }

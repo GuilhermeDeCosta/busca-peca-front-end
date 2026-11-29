@@ -197,7 +197,7 @@
 
                 ${htmlBusca('cabecalho-q', 'flex-grow-1 d-none d-md-block')}
 
-                <div class="ms-auto d-flex align-items-center gap-3">
+                <div class="ms-auto d-flex align-items-center gap-2 gap-sm-3">
                     <button type="button" class="cabecalho-icone d-md-none" data-abre="busca-mobile"
                             aria-expanded="false" aria-controls="busca-mobile" aria-label="Abrir busca">
                         <i class="bi bi-search" aria-hidden="true"></i></button>

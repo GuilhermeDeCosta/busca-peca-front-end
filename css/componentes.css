@@ -141,6 +141,9 @@ input:focus-visible {
    ========================================================= */
 .footer { background: var(--azul-escuro); color: #cfe0f1; padding-top: 30px; font-size: 14px; }
 .footer__inner { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 30px; }
+.footer__inner > * { min-width: 0; }
+.footer a { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .footer__inner { grid-template-columns: 1fr; } }
 .footer__logo { color: var(--branco); font-size: 20px; font-style: italic; display: block; margin-bottom: 8px; }
 .footer h4 { color: var(--branco); margin-bottom: 8px; }
 .footer a { display: block; margin-bottom: 4px; }

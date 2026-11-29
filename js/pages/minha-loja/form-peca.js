@@ -641,6 +641,12 @@ function paginaFormPeca() {
           this.$nextTick(() => document.getElementById('resultado-publicacao')?.focus());
         }
       } catch (erro) {
+        if (erro?.idPeca && !this.idPeca) {
+          // O anúncio foi criado, mas a compatibilidade falhou: a próxima tentativa edita o mesmo anúncio
+          this.idPeca = erro.idPeca;
+          this.statusSalvo = status;
+          history.replaceState(null, '', `?id=${encodeURIComponent(erro.idPeca)}`);
+        }
         this.tratarErroApi(erro);
       } finally {
         this.salvando = null;

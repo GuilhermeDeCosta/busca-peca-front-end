@@ -7,10 +7,10 @@
 //   2. Troque USAR_SIMULACAO para false.
 //   3. Apague o bloco de simulação do fim do arquivo.
 
-// import { api } from '../api.js';
+import { api } from '../api.js';
 import { esperar } from './simulacao.js';
 
-const USAR_SIMULACAO = true;
+const USAR_SIMULACAO = false; // MVP: todas as rotas deste arquivo já existem na API
 
 /**
  * GET /api/usuarios/me — dados do usuário logado (401 sem login).
@@ -18,7 +18,7 @@ const USAR_SIMULACAO = true;
  */
 export async function obterMeusDados() {
   if (USAR_SIMULACAO) { await esperar(250); return structuredClone(USUARIO_SIMULADO); }
-  // return api.get('/usuarios/me');
+  return api.get('/usuarios/me');
 }
 
 /**
@@ -27,7 +27,7 @@ export async function obterMeusDados() {
  */
 export async function listarEnderecos() {
   if (USAR_SIMULACAO) { await esperar(250); return structuredClone(enderecosSimulados); }
-  // return api.get('/usuarios/me/enderecos');
+  return api.get('/usuarios/me/enderecos');
 }
 
 /**
@@ -38,7 +38,7 @@ export async function listarEnderecos() {
  */
 export async function cadastrarEndereco(dados) {
   if (USAR_SIMULACAO) return simularCadastroEndereco(dados);
-  // return api.post('/usuarios/me/enderecos', dados);
+  return api.post('/usuarios/me/enderecos', dados);
 }
 
 /**
@@ -52,7 +52,7 @@ export async function consultarCep(cep) {
     if (!achado) throw { status: 404, erro: 'CEP_NAO_ENCONTRADO', mensagem: 'CEP não encontrado. Preencha o endereço manualmente.' };
     return { cep, ...achado };
   }
-  // return api.get(`/enderecos/cep/${cep}`);
+  return api.get(`/enderecos/cep/${cep}`);
 }
 
 // ---------------------------------------------------------------------------

@@ -17,9 +17,7 @@
     'use strict';
 
     // ---------- Configuração ----------
-    const API_URL = window.location.hostname === 'localhost'
-        ? 'http://localhost:8080/api'
-        : 'https://api.buscapeca.com.br/api';
+    const API_URL = window.API_URL; // definido em js/config.js (único lugar com o endereço da API)
     const TEMPO_LIMITE_MS = 15000;
     const PAGINA_LOGIN = 'login.html';
     const PAGINA_INICIAL = '../busca/main.html';

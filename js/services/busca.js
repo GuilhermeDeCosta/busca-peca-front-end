@@ -8,11 +8,13 @@
 //   2. Troque USAR_SIMULACAO para false.
 //   3. Apague as funções simular*() do fim do arquivo e os imports de simulação.
 
-// import { api } from '../api.js';
+import { api } from '../api.js';
 import { esperar, pecasSimuladas, favoritosSimulados, buscasSalvasSimuladas } from './simulacao-busca.js';
 import { categoriasSimuladas } from './simulacao.js';
 
-const USAR_SIMULACAO = true;
+const USAR_SIMULACAO = false; // MVP: GET /api/busca já existe
+// Buscas salvas foram cortadas do MVP (BP1-155, 156): continuam simuladas até a API ter /busca/salvas
+const SIMULAR_BUSCAS_SALVAS = true;
 
 // Filtros que a API recebe em GET /api/busca. Os outros campos da tela não são enviados.
 // precoMin, precoMax e ordenar=preco_desc vêm do protótipo (A02) e ainda não estão na
@@ -54,7 +56,19 @@ export function montarParametros(filtros = {}) {
  */
 export async function buscarPecas(filtros = {}, veiculoSimulado = {}) {
   if (USAR_SIMULACAO) return simularBusca(filtros, veiculoSimulado);
-  // return api.get(`/busca?${montarParametros(filtros)}`);
+
+  // A API aceita relevancia, preco, preco_desc, distancia e avaliacao. "recentes" (Loja pública)
+  // ainda não existe: vai como relevancia para não receber 400.
+  const ajustados = { ...filtros, ordenar: filtros.ordenar === 'recentes' ? 'relevancia' : filtros.ordenar };
+  const resposta = await api.get(`/busca?${montarParametros(ajustados)}`);
+
+  // PALIATIVO: GET /busca ainda não filtra por "loja" (pedir ao back para incluir em BuscaFiltros).
+  // Enquanto isso, a Loja pública filtra aqui só a página recebida.
+  if (filtros.loja) {
+    const itens = resposta.itens.filter((p) => p.loja?.idLoja === Number(filtros.loja));
+    return { ...resposta, itens, totalRegistros: itens.length, totalPaginas: 1, totalLojas: itens.length ? 1 : 0 };
+  }
+  return resposta;
 }
 
 /**
@@ -64,7 +78,7 @@ export async function buscarPecas(filtros = {}, veiculoSimulado = {}) {
  * @returns {Promise<{ idBuscaSalva: number, nome: string, parametros: string, criadaEm: string }>}
  */
 export async function salvarBusca(nome, parametros) {
-  if (USAR_SIMULACAO) return simularSalvarBusca(nome, parametros);
+  if (USAR_SIMULACAO || SIMULAR_BUSCAS_SALVAS) return simularSalvarBusca(nome, parametros);
   // return api.post('/busca/salvas', { nome, parametros });
 }
 
@@ -188,7 +202,7 @@ async function simularSalvarBusca(nome, parametros) {
  *   parametros: a query string da busca (a mesma que vai em resultados.html?...)
  */
 export async function listarBuscasSalvas() {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_BUSCAS_SALVAS) {
     await esperar(350);
     return structuredClone(buscasSalvasSimuladas);
   }
@@ -200,7 +214,7 @@ export async function listarBuscasSalvas() {
  * Esta rota ainda não está na Documentação do Back-end: combinar com o time da API.
  */
 export async function renomearBuscaSalva(idBuscaSalva, nome) {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_BUSCAS_SALVAS) {
     await esperar(350);
     const limpo = String(nome || '').trim();
     if (!limpo) throw { status: 400, erro: 'VALIDACAO', mensagem: 'Dê um nome para a busca.', campos: [{ campo: 'nome', mensagem: 'Informe um nome.' }] };
@@ -217,7 +231,7 @@ export async function renomearBuscaSalva(idBuscaSalva, nome) {
 
 /** DELETE /api/busca/salvas/{id} — remove uma busca salva (BP1-11). */
 export async function removerBuscaSalva(idBuscaSalva) {
-  if (USAR_SIMULACAO) {
+  if (USAR_SIMULACAO || SIMULAR_BUSCAS_SALVAS) {
     await esperar(300);
     const i = buscasSalvasSimuladas.findIndex((b) => b.idBuscaSalva === idBuscaSalva);
     if (i >= 0) buscasSalvasSimuladas.splice(i, 1);

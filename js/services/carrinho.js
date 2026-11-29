@@ -5,10 +5,10 @@
 //   2. Troque USAR_SIMULACAO para false.
 //   3. Apague as funções simular*() do fim do arquivo e o import de ./simulacao-busca.js.
 
-// import { api } from '../api.js';
+import { api } from '../api.js';
 import { esperar, pecasSimuladas, carrinhoSimulado } from './simulacao-busca.js';
 
-const USAR_SIMULACAO = true;
+const USAR_SIMULACAO = false; // MVP: todas as rotas deste arquivo já existem na API
 
 /**
  * POST /api/carrinho/itens — adiciona uma peça ao carrinho; a API confere o estoque (BP1-22).
@@ -19,7 +19,7 @@ const USAR_SIMULACAO = true;
  */
 export async function adicionarAoCarrinho(idPeca, quantidade = 1) {
   if (USAR_SIMULACAO) return simularAdicionar(idPeca, quantidade);
-  // return api.post('/carrinho/itens', { idPeca, quantidade });
+  return api.post('/carrinho/itens', { idPeca, quantidade });
 }
 
 // ---------------------------------------------------------------------------
@@ -56,7 +56,7 @@ async function simularAdicionar(idPeca, quantidade) {
  */
 export async function obterCarrinho() {
   if (USAR_SIMULACAO) { await esperar(350); return montarCarrinhoSimulado(); }
-  // return api.get('/carrinho');
+  return api.get('/carrinho');
 }
 
 /**
@@ -75,7 +75,7 @@ export async function alterarQuantidadeItem(idItem, quantidade) {
     carrinhoSimulado.set(peca.idPeca, Math.max(1, quantidade));
     return montarCarrinhoSimulado();
   }
-  // return api.patch(`/carrinho/itens/${idItem}`, { quantidade });
+  return api.patch(`/carrinho/itens/${idItem}`, { quantidade });
 }
 
 /**
@@ -88,8 +88,8 @@ export async function removerItemCarrinho(idItem) {
     carrinhoSimulado.delete(Number(idItem));
     return montarCarrinhoSimulado();
   }
-  // await api.delete(`/carrinho/itens/${idItem}`);
-  // return api.get('/carrinho');
+  await api.delete(`/carrinho/itens/${idItem}`);
+  return api.get('/carrinho');
 }
 
 /**
@@ -115,7 +115,7 @@ export async function calcularFrete(cep) {
       })),
     };
   }
-  // return api.post('/carrinho/frete', { cep });
+  return api.post('/carrinho/frete', { cep });
 }
 
 // ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@
 // false = chama a API Spring de verdade (POST /api/auth/login)
 const MODO_DEMO = false;
 
-const API_URL = 'http://localhost:8080/api';   // depois vem do config.js
+const API_URL = window.API_URL;   // definido em js/config.js (único lugar com o endereço da API)
 // Enquanto não existe a página inicial (pages/busca/main.html), o login leva ao perfil
 const PAGINA_INICIAL = 'perfil.html';           // para onde ir depois de entrar
 const TEMPO_LIMITE_MS = 15000;                  // doc do front: cancela após 15 s

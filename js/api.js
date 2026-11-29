@@ -8,23 +8,33 @@
    2. CSRF em POST/PUT/PATCH/DELETE → cabeçalho X-XSRF-TOKEN (token buscado em GET /auth/csrf)
    3. Abrir o front em http://localhost:5500 (nunca 127.0.0.1:5500)
 
+   O endereço da API vem de js/config.js (único lugar com o endereço).
+
    Uso (só em scripts type="module"):
      import { api } from '../api.js';
      const categorias = await api.get('/categorias');
+     // Para poder cancelar (ex.: autopreenchimento), passe um signal:
+     const dados = await api.get('/pecas/autopreenchimento?...', { signal: controle.signal });
    Em erro, rejeita com { status, erro, mensagem, campos: [{ campo, mensagem }] }.
+   Se a chamada for cancelada pelo signal, rejeita com o AbortError do próprio fetch.
    ========================================================= */
 
-const API_URL = window.location.hostname === 'localhost'
-  ? 'http://localhost:8080/api'
-  : 'https://api.buscapeca.com.br/api';
+import './config.js';
+
+const API_URL = window.API_URL;
 
 const TEMPO_LIMITE_MS = 15000;
 
 let tokenCsrf = null; // só em memória
 
-async function chamar(metodo, rota, corpo, jaTentou = false) {
+async function chamar(metodo, rota, corpo, opcoes = {}, jaTentou = false) {
+  // Um único controle cancela o fetch: pelo tempo limite OU pelo signal de quem chamou
   const controle = new AbortController();
   const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
+  const sinalExterno = opcoes.signal;
+  const repassarCancelamento = () => controle.abort();
+  if (sinalExterno?.aborted) controle.abort();
+  sinalExterno?.addEventListener('abort', repassarCancelamento);
 
   try {
     const headers = { Accept: 'application/json' };
@@ -33,7 +43,7 @@ async function chamar(metodo, rota, corpo, jaTentou = false) {
 
     if (metodo !== 'GET') {
       if (!tokenCsrf) {
-        const r = await fetch(API_URL + '/auth/csrf', { credentials: 'include' });
+        const r = await fetch(API_URL + '/auth/csrf', { credentials: 'include', signal: controle.signal });
         tokenCsrf = (await r.json()).token;
       }
       headers['X-XSRF-TOKEN'] = tokenCsrf;
@@ -52,20 +62,22 @@ async function chamar(metodo, rota, corpo, jaTentou = false) {
     // Token CSRF vencido: busca outro e repete uma vez
     if (resposta.status === 403 && dados?.erro === 'CSRF_INVALIDO' && !jaTentou) {
       tokenCsrf = null;
-      return chamar(metodo, rota, corpo, true);
+      return chamar(metodo, rota, corpo, opcoes, true);
     }
 
     if (!resposta.ok) throw dados || { status: resposta.status, mensagem: 'Não foi possível concluir.' };
     return dados;
   } finally {
     clearTimeout(timer);
+    sinalExterno?.removeEventListener('abort', repassarCancelamento);
   }
 }
 
+// opcoes = { signal } (opcional) em todos os métodos
 export const api = {
-  get: (rota) => chamar('GET', rota),
-  post: (rota, corpo) => chamar('POST', rota, corpo),
-  put: (rota, corpo) => chamar('PUT', rota, corpo),
-  patch: (rota, corpo) => chamar('PATCH', rota, corpo),
-  delete: (rota) => chamar('DELETE', rota),
+  get: (rota, opcoes) => chamar('GET', rota, undefined, opcoes),
+  post: (rota, corpo, opcoes) => chamar('POST', rota, corpo, opcoes),
+  put: (rota, corpo, opcoes) => chamar('PUT', rota, corpo, opcoes),
+  patch: (rota, corpo, opcoes) => chamar('PATCH', rota, corpo, opcoes),
+  delete: (rota, opcoes) => chamar('DELETE', rota, undefined, opcoes),
 };

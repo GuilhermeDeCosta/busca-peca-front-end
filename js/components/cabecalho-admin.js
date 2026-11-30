@@ -21,6 +21,8 @@
     'use strict';
 
     const RAIZ = new URL('../../', document.currentScript.src).href;
+    // Logo da marca (assets/img/icone_cor.png), com o caminho a partir da raiz para funcionar em qualquer pasta
+    const LOGO = new URL('assets/img/icone_cor.png', RAIZ).href;
 
     const API_URL = window.API_URL; // definido em js/config.js (único lugar com o endereço da API)
 
@@ -114,7 +116,8 @@
         <div class="bg-white border-bottom">
             <div class="container-fluid px-3 px-lg-4 d-flex align-items-center gap-3 py-2">
                 <a href="${link(ROTAS.marketplace)}" class="marca text-nowrap" aria-label="Busca Peças, voltar ao marketplace">
-                    <i class="bi bi-gear-wide-connected" aria-hidden="true"></i> BUSCA PEÇAS
+                    <img class="marca__icone" src="${LOGO}" alt="" width="64" height="40">
+                    <span class="marca__texto">BUSCA <span class="marca__pecas">PEÇAS</span></span>
                 </a>
 
                 <form class="cabecalho-busca flex-grow-1 d-none d-md-block" role="search" action="${link(ROTAS.resultados)}">

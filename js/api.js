@@ -15,6 +15,8 @@
      const categorias = await api.get('/categorias');
      // Para poder cancelar (ex.: autopreenchimento), passe um signal:
      const dados = await api.get('/pecas/autopreenchimento?...', { signal: controle.signal });
+     // Envio demorado (ex.: fotos), com tempo limite maior que o padrão de 15 s:
+     await api.post('/pecas/12/fotos', formulario, { tempoLimiteMs: 120000 });
    Em erro, rejeita com { status, erro, mensagem, campos: [{ campo, mensagem }] }.
    Se a chamada for cancelada pelo signal, rejeita com o AbortError do próprio fetch.
    ========================================================= */
@@ -30,7 +32,7 @@ let tokenCsrf = null; // só em memória
 async function chamar(metodo, rota, corpo, opcoes = {}, jaTentou = false) {
   // Um único controle cancela o fetch: pelo tempo limite OU pelo signal de quem chamou
   const controle = new AbortController();
-  const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS);
+  const timer = setTimeout(() => controle.abort(), opcoes.tempoLimiteMs ?? TEMPO_LIMITE_MS);
   const sinalExterno = opcoes.signal;
   const repassarCancelamento = () => controle.abort();
   if (sinalExterno?.aborted) controle.abort();
@@ -73,7 +75,7 @@ async function chamar(metodo, rota, corpo, opcoes = {}, jaTentou = false) {
   }
 }
 
-// opcoes = { signal } (opcional) em todos os métodos
+// opcoes = { signal, tempoLimiteMs } (opcionais) em todos os métodos
 export const api = {
   get: (rota, opcoes) => chamar('GET', rota, undefined, opcoes),
   post: (rota, corpo, opcoes) => chamar('POST', rota, corpo, opcoes),

@@ -12,7 +12,10 @@ const USAR_SIMULACAO = false; // MVP: rotas de /api/pecas que já existem
 
 // Fotos da peça (BP1-142, Douglas): enquanto POST /pecas/{id}/fotos não estiver no Railway,
 // o anúncio é salvo sem fotos e sai com a imagem padrão. Quando a rota sair, troque para true.
-export const FOTOS_DA_PECA_PRONTAS = false;
+export const FOTOS_DA_PECA_PRONTAS = true;
+
+// Até 5 fotos de 5 MB no mesmo envio: numa conexão lenta passa dos 15 s padrão do api.js
+const TEMPO_LIMITE_FOTOS_MS = 120000;
 
 // Cortados do MVP: "outras lojas"/alternativas (comparar, BP1-154) e aviso de disponibilidade.
 const SIMULAR_FORA_DO_MVP = true;
@@ -126,7 +129,9 @@ export async function obterPecaParaEdicao(idPeca) {
  * @param {{ idPeca?: number, dados: object, aplicacoes: object[],
  *           fotos: { idFoto?: number, arquivo?: File }[], fotosRemovidas: number[],
  *           status: 'RASCUNHO'|'ATIVO'|'PAUSADO' }} anuncio
- * @returns {Promise<{ idPeca: number, salvoEm: string }>}
+ * @returns {Promise<{ idPeca: number, salvoEm: string, idsFotos?: number[] }>} idsFotos vem na
+ *   mesma ordem de anuncio.fotos, para a tela trocar os arquivos enviados pelos ids da API.
+ *   Num erro depois de a peça existir, o erro leva idPeca e idsFotos (null nas que não subiram).
  */
 export async function salvarAnuncio(anuncio) {
   if (USAR_SIMULACAO) return simularSalvar(anuncio);
@@ -148,22 +153,34 @@ export async function salvarAnuncio(anuncio) {
   // Sem a rota de fotos na API (BP1-142), para aqui: o anúncio fica com a imagem padrão
   if (!FOTOS_DA_PECA_PRONTAS) return { idPeca: id, salvoEm: peca.atualizadoEm || new Date().toISOString() };
 
-  for (const idFoto of fotosRemovidas) await api.delete(`/pecas/${id}/fotos/${idFoto}`);
+  // Daqui para baixo o anúncio já existe. Num erro, o id da peça e os ids das fotos que já
+  // subiram vão junto: a próxima tentativa edita o mesmo anúncio e não reenvia essas fotos.
+  const idsFotos = fotos.map((f) => f.idFoto ?? null);
+  try {
+    for (const idFoto of fotosRemovidas) {
+      // 404: a foto já tinha saído numa tentativa anterior que falhou depois
+      await api.delete(`/pecas/${id}/fotos/${idFoto}`).catch((erro) => { if (erro?.status !== 404) throw erro; });
+    }
 
-  const novas = fotos.filter((f) => f.arquivo);
-  let idsNovos = [];
-  if (novas.length) {
-    const formulario = new FormData();
-    novas.forEach((f) => formulario.append('fotos', f.arquivo));
-    const enviadas = await api.post(`/pecas/${id}/fotos`, formulario); // api.js não deve pôr Content-Type em FormData
-    idsNovos = enviadas.map((f) => f.idFoto);
+    const novas = fotos.map((f, posicao) => ({ ...f, posicao })).filter((f) => f.arquivo);
+    if (novas.length) {
+      const formulario = new FormData();
+      novas.forEach((f) => formulario.append('fotos', f.arquivo));
+      // A API grava todas ou nenhuma, e devolve na ordem do envio. api.js não põe Content-Type em FormData
+      const enviadas = await api.post(`/pecas/${id}/fotos`, formulario, { tempoLimiteMs: TEMPO_LIMITE_FOTOS_MS });
+      enviadas.forEach((f, n) => { idsFotos[novas[n].posicao] = f.idFoto; });
+    }
+
+    if (idsFotos.length) await api.patch(`/pecas/${id}/fotos/ordem`, { ordem: idsFotos });
+  } catch (erro) {
+    if (erro && typeof erro === 'object') {
+      erro.idPeca = id;
+      erro.idsFotos = idsFotos;
+    }
+    throw erro;
   }
 
-  let proximaNova = 0;
-  const ordem = fotos.map((f) => (f.arquivo ? idsNovos[proximaNova++] : f.idFoto));
-  if (ordem.length) await api.patch(`/pecas/${id}/fotos/ordem`, { ordem });
-
-  return { idPeca: id, salvoEm: peca.atualizadoEm || new Date().toISOString() };
+  return { idPeca: id, salvoEm: peca.atualizadoEm || new Date().toISOString(), idsFotos };
 }
 
 /**

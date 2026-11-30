@@ -633,6 +633,7 @@ function paginaFormPeca() {
         this.salvoEm = resultado.salvoEm;
         this.statusSalvo = status;
         this.fotosRemovidas = [];
+        this.marcarFotosEnviadas(resultado.idsFotos);
         this.sujo = false;
         history.replaceState(null, '', `?id=${encodeURIComponent(resultado.idPeca)}`);
 
@@ -647,10 +648,23 @@ function paginaFormPeca() {
           this.statusSalvo = status;
           history.replaceState(null, '', `?id=${encodeURIComponent(erro.idPeca)}`);
         }
+        // Fotos que subiram antes do erro não são reenviadas na próxima tentativa
+        this.marcarFotosEnviadas(erro?.idsFotos);
         this.tratarErroApi(erro);
       } finally {
         this.salvando = null;
       }
+    },
+
+    /**
+     * Troca o arquivo de cada foto já gravada na API pelo idFoto (BP1-142). idsFotos vem do
+     * salvarAnuncio, na mesma ordem de this.fotos; null nas fotos que ainda não subiram.
+     */
+    marcarFotosEnviadas(idsFotos) {
+      if (!idsFotos) return;
+      this.fotos = this.fotos.map((foto, posicao) => (idsFotos[posicao]
+        ? { ...foto, idFoto: idsFotos[posicao], arquivo: null }
+        : foto));
     },
 
     tratarErroApi(erro) {

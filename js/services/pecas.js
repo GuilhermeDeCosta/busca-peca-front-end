@@ -12,7 +12,7 @@ const USAR_SIMULACAO = false; // MVP: rotas de /api/pecas que já existem
 
 // Fotos da peça (BP1-142, Douglas): enquanto POST /pecas/{id}/fotos não estiver no Railway,
 // o anúncio é salvo sem fotos e sai com a imagem padrão. Quando a rota sair, troque para true.
-export const FOTOS_DA_PECA_PRONTAS = false;
+export const FOTOS_DA_PECA_PRONTAS = true;
 
 // Cortados do MVP: "outras lojas"/alternativas (comparar, BP1-154) e aviso de disponibilidade.
 const SIMULAR_FORA_DO_MVP = true;

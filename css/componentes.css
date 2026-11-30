@@ -204,10 +204,16 @@ input:focus-visible {
     text-decoration: none;
     display: inline-flex;
     align-items: center;
-    gap: .375rem;
+    gap: .5rem;
     min-height: 44px;
 }
-.marca .bi { color: var(--cab-verde); font-style: normal; }
+/* Ícone da marca (assets/img/icone_cor.png); o texto ao lado repete as cores da logo */
+.marca__icone { height: 40px; width: auto; flex-shrink: 0; }
+.marca__pecas { color: var(--cab-verde); }
+@media (max-width: 399.98px) {
+    .marca { font-size: 1.05rem; }
+    .marca__icone { height: 34px; }
+}
 
 /* Ícones: busca (celular), favoritos, notificações e carrinho */
 .cabecalho-icone {

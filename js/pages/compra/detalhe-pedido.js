@@ -14,11 +14,12 @@
 //     relatar problema (menos em recusado ou cancelado) e avaliar a loja (só depois de concluído, uma vez).
 //   - A conversa mostra as últimas mensagens; a primeira mensagem abre a conversa do pedido.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.
-//   - Pagamento (ADR-016): depois do aceite, o comprador pode pagar pelo Mercado Pago (vai para a página
-//     dele e volta para cá) ou combinar com a loja. Ao voltar, a página lê o status de novo.
+//   - Pagamento (ADR-016 revisado): desde o pedido criado, o comprador pode pagar pelo Mercado Pago (vai
+//     para a página dele e volta para cá) ou combinar com a loja. Ao voltar, a página lê o status de novo.
+//     A loja tem 24 h para aceitar (prazoAceite); sem aceite, ou com recusa, o valor pago é estornado.
 import {
   obterPedido, cancelarPedido, confirmarRecebimento, avaliarPedido, registrarProblema, obterRastreio, linkRecibo,
-  iniciarPagamento, obterPagamento, STATUS_PODE_PAGAR, ROTULO_METODO_PAGAMENTO,
+  iniciarPagamento, obterPagamento, STATUS_PODE_PAGAR, ROTULO_METODO_PAGAMENTO, prazoAceiteVencido,
 } from '../../services/pedidos.js';
 import { abrirConversaDoPedido, listarMensagens, enviarMensagem, USAR_SIMULACAO as CONVERSA_SIMULADA } from '../../services/conversas.js';
 import { mostrarAviso } from '../../components/aviso.js';
@@ -370,7 +371,28 @@ function paginaDetalhePedido() {
     },
     get podePagar() {
       if (!this.pedido || !STATUS_PODE_PAGAR.includes(this.pedido.status) || this.carregandoPagamento) return false;
+      if (prazoAceiteVencido(this.pedido)) return false;
       return !this.pagamento || ['PENDENTE', 'RECUSADO', 'CANCELADO'].includes(this.pagamento.status);
+    },
+    get pagamentoEstornado() {
+      return this.pagamento?.status === 'ESTORNADO';
+    },
+    get textoEstornado() {
+      return 'O pagamento feito pelo Mercado Pago foi estornado: o valor volta para a forma de pagamento usada (ambiente de teste).';
+    },
+    // Prazo de aceite (24 h da criação): só enquanto a loja não respondeu
+    get mostraPrazoAceite() {
+      return this.pedido?.status === 'AGUARDANDO_ACEITE' && Boolean(this.pedido?.prazoAceite);
+    },
+    get textoPrazoAceite() {
+      const p = this.pedido;
+      if (!p?.prazoAceite) return '';
+      if (prazoAceiteVencido(p)) {
+        return 'A loja não confirmou em 24 horas. O pedido será cancelado e, se você pagou, o valor será estornado.';
+      }
+      const pago = this.pagoNaPlataforma ? ' Se não confirmar, o pedido é cancelado e o valor pago é estornado.'
+        : ' Se não confirmar, o pedido é cancelado.';
+      return `A loja tem até ${formatarDataHora(p.prazoAceite)} para confirmar o pedido.${pago}`;
     },
     get textoPago() {
       const p = this.pagamento;
@@ -378,16 +400,20 @@ function paginaDetalhePedido() {
       const como = ROTULO_METODO_PAGAMENTO[p.metodo] ? ` com ${ROTULO_METODO_PAGAMENTO[p.metodo]}` : '';
       const quando = p.dataPagamento ? ` em ${formatarDataHora(p.dataPagamento)}` : '';
       const teste = p.provedor === 'SIMULADO' ? ' (pagamento simulado)' : ' (ambiente de teste)';
-      return `Pago pelo Mercado Pago${como}${quando}${teste}.`;
+      const aguardando = this.pedido?.status === 'AGUARDANDO_ACEITE' ? ' Agora é só aguardar a loja confirmar.' : '';
+      return `Pago pelo Mercado Pago${como}${quando}${teste}.${aguardando}`;
     },
     get textoPagar() {
       if (this.pagamento?.status === 'RECUSADO') return 'O pagamento anterior foi recusado. Tente de novo ou combine com a loja.';
       if (this.pagamento?.status === 'CANCELADO') return 'O pagamento anterior expirou. Tente de novo ou combine com a loja.';
       if (this.pagamentoPendente) return 'Você começou o pagamento e não terminou. Continue no Mercado Pago ou combine com a loja.';
+      if (this.pedido?.status === 'AGUARDANDO_ACEITE') {
+        return 'Pague agora com Pix, cartão ou saldo pelo Mercado Pago, ou combine o pagamento com a loja. Se a loja não confirmar o pedido, o valor volta para você.';
+      }
       return 'A loja aceitou o pedido. Pague agora com Pix, cartão ou saldo pelo Mercado Pago, ou combine o pagamento com a loja.';
     },
     get mostraCombinar() {
-      return !this.pagoNaPlataforma && !this.pagamentoEmAnalise && !this.podePagar
+      return !this.pagoNaPlataforma && !this.pagamentoEmAnalise && !this.pagamentoEstornado && !this.podePagar
         && this.pedido?.status !== 'AGUARDANDO_ACEITE' && !this.encerradoSemConcluir;
     },
     async pagar() {

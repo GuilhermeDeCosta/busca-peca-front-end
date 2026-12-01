@@ -139,11 +139,20 @@ export async function concluirEntrega(idPedido) {
   return api.patch(`/pedidos/${encodeURIComponent(idPedido)}/concluir`);
 }
 
-// ---------- Pagamento online pelo Mercado Pago (ADR-016, BP1-25) ----------
-// Opcional: sem ele, o pagamento continua combinado com a loja. Só depois do aceite da loja.
+// ---------- Pagamento online pelo Mercado Pago (ADR-016 revisado, BP1-25) ----------
+// Opcional: sem ele, o pagamento continua combinado com a loja. Disponível desde o pedido criado
+// (o estoque já foi reservado). A loja tem 24 h para aceitar; sem aceite, o pedido é cancelado e o
+// valor pago é estornado.
 
 // Situações em que o comprador pode pagar pela plataforma (mesma regra da API)
-export const STATUS_PODE_PAGAR = ['ACEITO', 'EM_PREPARACAO', 'PRONTO_RETIRADA', 'EM_ENTREGA'];
+export const STATUS_PODE_PAGAR = ['AGUARDANDO_ACEITE', 'ACEITO', 'EM_PREPARACAO', 'PRONTO_RETIRADA', 'EM_ENTREGA'];
+
+/** O prazo de aceite (pedido.prazoAceite) já passou? Sem prazo, não. */
+export function prazoAceiteVencido(pedido, agora = new Date()) {
+  if (!pedido?.prazoAceite || pedido.status !== 'AGUARDANDO_ACEITE') return false;
+  const limite = new Date(pedido.prazoAceite);
+  return !Number.isNaN(limite.getTime()) && agora >= limite;
+}
 
 export const ROTULO_METODO_PAGAMENTO = {
   PIX: 'Pix',
@@ -183,7 +192,8 @@ export function normalizarCodigo(codigo) {
 
 /**
  * POST /api/compras — checkout: cria a COMPRA e um PEDIDO por loja, gera o código de retirada
- * e baixa o estoque numa transação (BP1-24, ADR-009). Nenhum valor é cobrado (ADR-008).
+ * e baixa o estoque numa transação (BP1-24, ADR-009). Nenhum valor é cobrado aqui: o pagamento
+ * pelo Mercado Pago é feito depois, no detalhe do pedido (ADR-016 revisado).
  * @param {{ idEndereco: number|null, lojas: { idLoja: number, modalidade: 'RETIRADA'|'ENTREGA',
  *   observacao: string, cienciaPagamentoDireto: true }[] }} dados
  * @returns {Promise<{ idCompra: number, criadaEm: string, total: number,

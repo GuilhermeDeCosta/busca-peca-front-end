@@ -5,7 +5,8 @@
 // Como funciona:
 //   - O checkout (A08) cria a compra e manda para cá com ?compra=ID. A página busca a compra e mostra
 //     um cartão por pedido (um pedido por loja, ADR-009), todos em "Aguardando aceite".
-//   - Nenhum valor foi cobrado aqui: o pagamento vem depois do aceite, pelo Mercado Pago ou direto com a loja (ADR-016).
+//   - Nenhum valor foi cobrado aqui: o comprador paga pelo Mercado Pago no detalhe do pedido (já antes do
+//     aceite) ou combina com a loja; a loja tem 24 h para confirmar (ADR-016 revisado).
 //   - "Conversar com a loja" abre (ou reaproveita) a conversa do pedido e vai para conta/conversas.html?id=.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.
 import { obterCompra } from '../../services/pedidos.js';

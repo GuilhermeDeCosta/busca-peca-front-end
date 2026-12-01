@@ -1,15 +1,16 @@
 // Tela: compra/confirmacao.html?compra={id} — Pedidos enviados para as lojas (Fluxo A • Encontrar e comprar, A09 / etapa 08)
 // Acesso: logado. Casos de uso: BP1-24 (fim da finalização), BP1-20 (histórico), BP1-28 (conversa com a loja)
-// Rotas: GET /api/compras/{id}, POST /api/conversas
+// Rotas: GET /api/compras/{id}, GET e POST /api/pedidos/{id}/pagamento, POST /api/conversas
 //
 // Como funciona:
 //   - O checkout (A08) cria a compra e manda para cá com ?compra=ID. A página busca a compra e mostra
 //     um cartão por pedido (um pedido por loja, ADR-009), todos em "Aguardando aceite".
-//   - Nenhum valor foi cobrado aqui: o comprador paga pelo Mercado Pago no detalhe do pedido (já antes do
-//     aceite) ou combina com a loja; a loja tem 24 h para confirmar (ADR-016 revisado).
+//   - Pagamento (ADR-016 revisado): cada pedido ainda não pago mostra "Pagar com Mercado Pago" (um pagamento
+//     por pedido). O checkout manda para cá com ?pagar=1 quando o comprador escolheu pagar agora e há mais
+//     de uma loja (ou o Mercado Pago não abriu). A loja tem 24 h para confirmar.
 //   - "Conversar com a loja" abre (ou reaproveita) a conversa do pedido e vai para conta/conversas.html?id=.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.
-import { obterCompra } from '../../services/pedidos.js';
+import { obterCompra, obterPagamento, iniciarPagamento, STATUS_PODE_PAGAR } from '../../services/pedidos.js';
 import { abrirConversaDoPedido } from '../../services/conversas.js';
 import { mostrarAviso } from '../../components/aviso.js';
 import { formatarMoeda, formatarData } from '../../utils/formatacao.js';
@@ -30,11 +31,16 @@ function paginaConfirmacao() {
     naoEncontrada: false,
     compra: { pedidos: [], total: 0, criadaEm: '' },
     abrindoConversa: {}, // { [idPedido]: true } enquanto abre a conversa
+    pagamentos: {}, // { [idPedido]: pagamento | null } (GET /pedidos/{id}/pagamento)
+    abrindoPagamento: {}, // { [idPedido]: true } enquanto cria a cobrança
+    escolheuPagarAgora: false,
 
     // ---------- Início ----------
 
     async init() {
-      const idCompra = new URLSearchParams(window.location.search).get('compra');
+      const parametros = new URLSearchParams(window.location.search);
+      const idCompra = parametros.get('compra');
+      this.escolheuPagarAgora = parametros.get('pagar') === '1';
       this.erro = '';
       this.naoEncontrada = false;
       if (!idCompra) {
@@ -45,6 +51,7 @@ function paginaConfirmacao() {
       this.carregando = true;
       try {
         this.compra = await obterCompra(idCompra);
+        await this.carregarPagamentos();
         // Leitor de tela: a página nova começa pelo título, que já diz que deu certo
         this.$nextTick(() => this.$refs.titulo?.focus());
       } catch (erro) {
@@ -60,6 +67,43 @@ function paginaConfirmacao() {
       }
     },
 
+    // ---------- Pagamento (ADR-016 revisado) ----------
+
+    async carregarPagamentos() {
+      const pagamentos = {};
+      await Promise.all(this.compra.pedidos.map(async (p) => {
+        try { pagamentos[p.idPedido] = await obterPagamento(p.idPedido); } catch (e) { pagamentos[p.idPedido] = null; }
+      }));
+      this.pagamentos = pagamentos;
+    },
+    pago(pedido) {
+      return ['APROVADO', 'EM_ANALISE'].includes(this.pagamentos[pedido.idPedido]?.status);
+    },
+    podePagar(pedido) {
+      return STATUS_PODE_PAGAR.includes(pedido.status) && !this.pago(pedido);
+    },
+    textoPago(pedido) {
+      return this.pagamentos[pedido.idPedido]?.status === 'EM_ANALISE'
+        ? 'Pagamento em análise no Mercado Pago'
+        : 'Pago pelo Mercado Pago';
+    },
+    get pedidosAPagar() {
+      return this.compra.pedidos.filter((p) => this.podePagar(p));
+    },
+    async pagar(pedido) {
+      if (this.abrindoPagamento[pedido.idPedido]) return;
+      this.abrindoPagamento[pedido.idPedido] = true;
+      try {
+        const pagamento = await iniciarPagamento(pedido.idPedido);
+        if (pagamento?.urlCheckout) { window.location.href = pagamento.urlCheckout; return; }
+        await this.carregarPagamentos();
+      } catch (erro) {
+        if (erro?.status === 401) { window.location.href = linkLogin(window.location.href); return; }
+        mostrarAviso({ tipo: 'erro', texto: erro?.mensagem || 'Não foi possível abrir o Mercado Pago agora. Tente de novo ou combine com a loja.' });
+      }
+      this.abrindoPagamento[pedido.idPedido] = false;
+    },
+
     // ---------- Textos ----------
 
     get quantidadePedidos() {
@@ -71,12 +115,18 @@ function paginaConfirmacao() {
       return `${n} ${n === 1 ? 'pedido criado' : 'pedidos criados'}${data ? ` em ${data}` : ''}`;
     },
     get textoResumo() {
+      const faltam = this.pedidosAPagar.length;
+      if (this.escolheuPagarAgora && faltam) {
+        return faltam > 1
+          ? `Falta pagar ${faltam} pedidos. Cada loja recebe o seu pagamento: use o botão "Pagar" em cada pedido.`
+          : 'Falta pagar este pedido. Use o botão "Pagar com Mercado Pago" abaixo.';
+      }
       return this.quantidadePedidos > 1
         ? 'Seu carrinho multiloja foi separado corretamente. Você pode acompanhar cada pedido em Meus pedidos.'
         : 'Seu pedido foi enviado para a loja. Você pode acompanhá-lo em Meus pedidos.';
     },
     get textoTotal() {
-      return `Total dos itens: ${formatarMoeda(this.compra.total)} • nenhum pagamento realizado na plataforma.`;
+      return `Total dos itens: ${formatarMoeda(this.compra.total)} • frete a combinar com cada loja.`;
     },
     moeda(valor) {
       return formatarMoeda(valor);

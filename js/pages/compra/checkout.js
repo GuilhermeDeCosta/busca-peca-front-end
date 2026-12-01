@@ -5,13 +5,18 @@
 //
 // Como funciona (Documentação do Front-end, "Uso do Alpine.js" → Checkout):
 //   - Cada loja escolhe retirada ou entrega a combinar; o endereço só é exigido se alguma loja for entrega.
-//   - O comprador confirma, loja por loja, que leu as condições e como funciona o pagamento (ADR-016).
-//   - "Confirmar pedidos" chama POST /api/compras: a API cria um pedido por loja (ADR-009), confere preço
+//   - O comprador confirma, loja por loja, que leu as condições da loja.
+//   - Pagamento (ADR-016 revisado): "Pagar agora com Mercado Pago" (padrão) ou "Combinar com a loja".
+//   - "Confirmar e pagar" chama POST /api/compras: a API cria um pedido por loja (ADR-009), confere preço
 //     e estoque de novo e gera o código de retirada. Se algo mudou (409), nada é gravado e o comprador volta ao carrinho.
+//     Com Mercado Pago e uma loja só, cria a cobrança (POST /api/pedidos/{id}/pagamento) e leva direto para o
+//     checkout do Mercado Pago, que volta para o detalhe do pedido. Com várias lojas (um pagamento por pedido),
+//     vai para a confirmação com um botão "Pagar" em cada pedido.
+//   - A loja só tem 24 horas para confirmar; sem confirmação, o pedido é cancelado e o valor pago é estornado.
 //   - Sem login, a API responde 401 e a página leva para o login, voltando para cá.
 import { obterCarrinho } from '../../services/carrinho.js';
 import { obterMeusDados, listarEnderecos, cadastrarEndereco, consultarCep } from '../../services/usuarios.js';
-import { finalizarCompra } from '../../services/pedidos.js';
+import { finalizarCompra, iniciarPagamento } from '../../services/pedidos.js';
 import { mostrarAviso } from '../../components/aviso.js';
 import { formatarMoeda, pluralizarDiasUteis } from '../../utils/formatacao.js';
 import { mascararCep, somenteDigitos } from '../../utils/mascaras.js';
@@ -47,6 +52,10 @@ function paginaCheckout() {
 
     // Escolhas por loja: { [idLoja]: { modalidade, observacao, ciente } }
     escolhas: {},
+
+    // Pagamento da compra: 'MERCADO_PAGO' (paga já, antes da loja confirmar) ou 'COMBINAR'
+    formaPagamento: 'MERCADO_PAGO',
+    abrindoPagamento: false,
 
     // "Alterar endereço" (BP1-24, fluxo alternativo)
     editandoEndereco: false,
@@ -97,14 +106,26 @@ function paginaCheckout() {
     get quantidadeLojas() {
       return this.carrinho.lojas.length;
     },
+    get pagarAgora() {
+      return this.formaPagamento === 'MERCADO_PAGO';
+    },
     get textoBotao() {
+      if (this.abrindoPagamento) return 'Abrindo o Mercado Pago…';
       if (this.confirmando) return 'Enviando para as lojas…';
+      if (this.pagarAgora) {
+        return this.quantidadeLojas > 1 ? `Confirmar e pagar os ${this.quantidadeLojas} pedidos` : `Confirmar e pagar ${this.moeda(this.carrinho.total)}`;
+      }
       return this.quantidadeLojas > 1 ? `Confirmar os ${this.quantidadeLojas} pedidos` : 'Confirmar o pedido';
     },
     get avisoDivisao() {
+      if (this.pagarAgora) {
+        return this.quantidadeLojas > 1
+          ? `O carrinho vira ${this.quantidadeLojas} pedidos, um por loja. Você paga cada um no Mercado Pago na próxima tela.`
+          : 'Você vai para o Mercado Pago pagar com Pix, cartão ou saldo e depois volta para acompanhar o pedido.';
+      }
       return this.quantidadeLojas > 1
-        ? `O carrinho será dividido em ${this.quantidadeLojas} pedidos independentes. Nenhum valor será cobrado pela plataforma.`
-        : 'Seu pedido vai para uma loja. Nenhum valor será cobrado pela plataforma.';
+        ? `O carrinho será dividido em ${this.quantidadeLojas} pedidos independentes. Nada é cobrado pela plataforma.`
+        : 'Seu pedido vai para a loja. Nada é cobrado pela plataforma.';
     },
     moeda(valor) {
       return formatarMoeda(valor);
@@ -252,6 +273,10 @@ function paginaCheckout() {
           })),
         });
         document.dispatchEvent(new CustomEvent('carrinho:atualizado', { detail: { quantidade: 0 } }));
+        if (this.pagarAgora) {
+          await this.irParaPagamento(compra);
+          return;
+        }
         window.location.href = linkPara('confirmacao', { compra: compra.idCompra });
       } catch (erro) {
         if (erro?.status === 401) { window.location.href = linkLogin(window.location.href); return; }
@@ -261,6 +286,27 @@ function paginaCheckout() {
         this.confirmando = false;
         this.$nextTick(() => this.$refs.erroConfirmar?.focus());
       }
+    },
+
+    /**
+     * Pedido já criado: com uma loja, vai direto para o checkout do Mercado Pago. Com várias lojas, ou se o
+     * Mercado Pago não responder (ADR-012), vai para a confirmação, que tem um botão "Pagar" em cada pedido.
+     */
+    async irParaPagamento(compra) {
+      const pedidos = compra?.pedidos || [];
+      if (pedidos.length === 1) {
+        this.abrindoPagamento = true;
+        try {
+          const pagamento = await iniciarPagamento(pedidos[0].idPedido);
+          if (pagamento?.urlCheckout) {
+            window.location.href = pagamento.urlCheckout;
+            return;
+          }
+        } catch (erro) {
+          // O pedido já existe: segue para a confirmação, onde dá para tentar pagar de novo
+        }
+      }
+      window.location.href = linkPara('confirmacao', { compra: compra.idCompra, pagar: 1 });
     },
 
     get linkCarrinho() {

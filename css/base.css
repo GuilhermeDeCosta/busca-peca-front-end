@@ -1249,6 +1249,18 @@ a.inicio-categoria:focus-visible { outline: 3px solid #f2b705; outline-offset: 2
 .checkout-loja__ciencia .form-check-input:checked { background-color: var(--verde); border-color: var(--verde); }
 .checkout-loja__ciencia--erro { color: #b42318; }
 .checkout-loja__ciencia--erro .form-check-input { border-color: #b42318; }
+
+/* Pagamento no checkout (ADR-016 revisado) */
+.checkout-pagamento { margin: 16px 0 12px; padding: 0; border: 0; }
+.checkout-pagamento__titulo { font-size: 16px; font-weight: 700; margin-bottom: 8px; float: none; width: auto; }
+.checkout-pagamento__opcao { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--cinza-borda); border-radius: 10px; cursor: pointer; background: #fff; }
+.checkout-pagamento__opcao + .checkout-pagamento__opcao { margin-top: 8px; }
+.checkout-pagamento__opcao--ativa { border-color: var(--verde); box-shadow: 0 0 0 1px var(--verde); background: #f3faf5; }
+.checkout-pagamento__opcao .form-check-input { margin-top: 3px; flex: none; width: 1.15em; height: 1.15em; }
+.checkout-pagamento__opcao .form-check-input:checked { background-color: var(--verde); border-color: var(--verde); }
+.checkout-pagamento__opcao .form-check-input:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+.checkout-pagamento__opcao strong { display: block; font-size: 15px; }
+.checkout-pagamento__opcao small { display: block; color: var(--texto-suave); font-size: 13px; margin-top: 2px; }
 .checkout-loja .form-check-input:focus-visible,
 .checkout-endereco-form .form-check-input:focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
 
@@ -1494,3 +1506,6 @@ a.inicio-categoria:focus-visible { outline: 3px solid #f2b705; outline-offset: 2
 [style*="display: none"] {
     display: none !important;
 }
+
+/* Confirmação: pedido já pago pelo Mercado Pago (ADR-016 revisado) */
+.confirmacao-pedido__pago { color: #17633a; font-weight: 600; font-size: 14px; margin: 4px 0 0; }

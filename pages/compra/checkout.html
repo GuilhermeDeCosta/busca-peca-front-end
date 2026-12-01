@@ -36,11 +36,11 @@
     </nav>
 
     <h1 class="resultados__titulo">Revise seus pedidos</h1>
-    <p class="resultados__resumo mb-2">Confira endereço, itens e condições antes de enviar para as lojas.</p>
+    <p class="resultados__resumo mb-2">Confira endereço, itens e a forma de pagamento.</p>
 
     <ol class="etapas-compra" aria-label="Etapas da compra">
       <li class="etapas-compra__item etapas-compra__item--feita"><a href="carrinho.html">1. Carrinho</a></li>
-      <li class="etapas-compra__item etapas-compra__item--atual" aria-current="step">2. Revisão</li>
+      <li class="etapas-compra__item etapas-compra__item--atual" aria-current="step">2. Revisão e pagamento</li>
       <li class="etapas-compra__item">3. Confirmação</li>
     </ol>
 
@@ -204,7 +204,7 @@
                      :data-pendente="tentouConfirmar && !escolhas[grupo.loja.idLoja].ciente ? 'true' : null"
                      :aria-invalid="tentouConfirmar && !escolhas[grupo.loja.idLoja].ciente ? 'true' : null">
               <label class="form-check-label" :for="`ciente-${grupo.loja.idLoja}`">
-                Li as condições desta loja e entendi que posso pagar pelo Mercado Pago depois de finalizar ou combinar com o vendedor, e que a loja tem 24 horas para confirmar.
+                Li as condições desta loja (recebimento e frete a combinar) e sei que ela tem 24 horas para confirmar o pedido.
               </label>
             </div>
           </section>
@@ -226,9 +226,27 @@
               <strong x-text="moeda(carrinho.total)"></strong>
             </div>
             <p class="carrinho-resumo__frete">Frete a combinar com cada loja.</p>
+            <!-- Pagamento (ADR-016 revisado): paga já, antes da loja confirmar -->
+            <fieldset class="checkout-pagamento">
+              <legend class="checkout-pagamento__titulo">Pagamento</legend>
+              <label class="checkout-pagamento__opcao" :class="{ 'checkout-pagamento__opcao--ativa': formaPagamento === 'MERCADO_PAGO' }">
+                <input class="form-check-input" type="radio" name="forma-pagamento" value="MERCADO_PAGO" x-model="formaPagamento">
+                <span>
+                  <strong>Pagar agora com Mercado Pago</strong>
+                  <small>Pix, cartão ou saldo. Ambiente de teste: nada é cobrado de verdade.</small>
+                </span>
+              </label>
+              <label class="checkout-pagamento__opcao" :class="{ 'checkout-pagamento__opcao--ativa': formaPagamento === 'COMBINAR' }">
+                <input class="form-check-input" type="radio" name="forma-pagamento" value="COMBINAR" x-model="formaPagamento">
+                <span>
+                  <strong>Combinar com a loja</strong>
+                  <small>Pague na retirada ou na entrega, nas formas que a loja aceita.</small>
+                </span>
+              </label>
+            </fieldset>
             <p class="carrinho-aviso carrinho-aviso--amarelo">
-              <i class="bi bi-info-circle" aria-hidden="true"></i>
-              <span>Nada é cobrado nesta tela. Depois de finalizar, você pode pagar pelo Mercado Pago no detalhe do pedido ou combinar com a loja. Se a loja não confirmar em 24 horas, o pedido é cancelado e o valor pago volta para você.</span>
+              <i class="bi bi-shield-check" aria-hidden="true"></i>
+              <span>A loja tem 24 horas para confirmar. Se ela recusar ou não responder, o pedido é cancelado e o valor pago volta para você.</span>
             </p>
             <p class="carrinho-resumo__divisao" x-text="avisoDivisao"></p>
 
@@ -242,14 +260,15 @@
               Marque a confirmação de cada loja para enviar.
             </p>
 
-            <button type="button" class="btn btn--verde w-100 detalhe-botao" @click="confirmar()" :disabled="confirmando">
-              <span class="spinner-border spinner-border-sm" x-show="confirmando" aria-hidden="true"></span>
+            <button type="button" class="btn btn--verde w-100 detalhe-botao" @click="confirmar()" :disabled="confirmando || abrindoPagamento">
+              <span class="spinner-border spinner-border-sm" x-show="confirmando || abrindoPagamento" aria-hidden="true"></span>
+              <i class="bi bi-lock" aria-hidden="true" x-show="pagarAgora && !confirmando && !abrindoPagamento"></i>
               <span x-text="textoBotao"></span>
             </button>
           </section>
           <p class="detalhe-nota-azul mt-0">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
-            <span>Ao confirmar, você envia uma solicitação. Aguarde o aceite de cada loja antes de combinar os próximos passos.</span>
+            <span>Depois de pagar, acompanhe cada pedido em Meus pedidos. Frete e horário de retirada são combinados com a loja.</span>
           </p>
         </div>
       </aside>

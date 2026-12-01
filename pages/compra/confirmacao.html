@@ -35,7 +35,7 @@
     </nav>
 
     <h1 class="resultados__titulo" x-ref="titulo" tabindex="-1">Pedidos enviados para as lojas</h1>
-    <p class="resultados__resumo mb-2">Tudo organizado. Agora é só aguardar o aceite de cada vendedor.</p>
+    <p class="resultados__resumo mb-2">Pague pelo Mercado Pago ou combine com a loja. Cada loja tem 24 horas para confirmar.</p>
 
     <ol class="etapas-compra" aria-label="Etapas da compra">
       <li class="etapas-compra__item etapas-compra__item--feita">1. Carrinho</li>
@@ -96,8 +96,19 @@
               Código de retirada: <strong x-text="codigoRetirada(pedido)"></strong>
             </p>
 
+            <p class="confirmacao-pedido__pago" x-show="pago(pedido)">
+              <i class="bi bi-check-circle-fill" aria-hidden="true"></i> <span x-text="textoPago(pedido)"></span>
+            </p>
+
             <div class="confirmacao-pedido__acoes">
-              <a class="btn btn--verde detalhe-botao w-100" :href="linkPedido(pedido)"
+              <button type="button" class="btn btn--verde detalhe-botao w-100" x-show="podePagar(pedido)" @click="pagar(pedido)"
+                      :disabled="Boolean(abrindoPagamento[pedido.idPedido])"
+                      :aria-label="`Pagar o pedido ${pedido.codigo} com Mercado Pago`">
+                <span class="spinner-border spinner-border-sm" x-show="abrindoPagamento[pedido.idPedido]" aria-hidden="true"></span>
+                <i class="bi bi-lock" aria-hidden="true" x-show="!abrindoPagamento[pedido.idPedido]"></i>
+                <span x-text="`Pagar ${moeda(pedido.subtotal)} com Mercado Pago`"></span>
+              </button>
+              <a class="btn detalhe-botao w-100" :class="podePagar(pedido) ? 'btn--contorno' : 'btn--verde'" :href="linkPedido(pedido)"
                  :aria-label="`Acompanhar pedido ${pedido.codigo}`">Acompanhar pedido</a>
               <button type="button" class="btn btn--contorno detalhe-botao w-100" @click="conversar(pedido)"
                       :disabled="Boolean(abrindoConversa[pedido.idPedido])"
@@ -115,13 +126,13 @@
       <section class="detalhe-caixa confirmacao-proximos" aria-labelledby="titulo-proximos">
         <h2 id="titulo-proximos" class="carrinho-loja__nome">O que acontece agora?</h2>
         <ol class="confirmacao-proximos__passos">
-          <li>Cada loja confere os itens e confirma o pedido.</li>
-          <li>Pague agora pelo Mercado Pago no detalhe de cada pedido ou combine o pagamento com o vendedor. Cada loja tem 24 horas para confirmar; sem confirmação, o pedido é cancelado e o valor pago é estornado. Frete e horário de retirada são combinados com cada vendedor.</li>
+          <li>Pague cada pedido pelo Mercado Pago (botão no pedido) ou combine o pagamento com o vendedor.</li>
+          <li>Cada loja confere os itens e confirma em até 24 horas. Se recusar ou não responder, o pedido é cancelado e o valor pago é estornado. Frete e horário de retirada são combinados com cada vendedor.</li>
           <li>Acompanhe o status e informe à loja quando receber as peças.</li>
         </ol>
         <p class="carrinho-aviso carrinho-aviso--amarelo">
           <i class="bi bi-info-circle" aria-hidden="true"></i>
-          <span>Nada foi cobrado ainda. O pagamento pelo Mercado Pago já está disponível no detalhe do pedido; se preferir combinar direto, não envie valores antes de confirmar as condições com a loja.</span>
+          <span>Se preferir combinar o pagamento direto com a loja, não envie valores antes de confirmar as condições com o vendedor.</span>
         </p>
         <p class="confirmacao-proximos__total" x-text="textoTotal"></p>
       </section>

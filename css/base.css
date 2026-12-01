@@ -1487,3 +1487,10 @@ a.inicio-categoria:focus-visible { outline: 3px solid #f2b705; outline-offset: 2
     .pedido-item__valor { font-size: 22px; }
     .pedido-codigo__valor { font-size: 28px; }
 }
+/* Alpine.js (x-show e x-cloak): esconder vale mais que as classes de exibição do Bootstrap.
+   Sem isto, um elemento com x-show e d-flex/d-block (que usam !important) continua visível
+   quando o Alpine o esconde — era a caixa vermelha vazia "Tentar de novo" da Minha Loja. */
+[x-cloak],
+[style*="display: none"] {
+    display: none !important;
+}

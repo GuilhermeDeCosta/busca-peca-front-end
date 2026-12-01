@@ -122,7 +122,8 @@
               <p class="pedido-observacao" x-show="pedido.observacao">
                 <span class="fw-bold">Sua observação para a loja:</span> <span x-text="pedido.observacao"></span>
               </p>
-              <!-- Pagamento (ADR-016): Mercado Pago depois do aceite, ou combinado com a loja -->
+              <!-- Pagamento (ADR-016 revisado): Mercado Pago desde o pedido criado, ou combinado com a loja.
+                   A loja tem 24 h para confirmar; recusa ou prazo vencido estornam o que foi pago. -->
               <div aria-live="polite">
                 <p class="carrinho-aviso carrinho-aviso--verde mb-0" x-show="pagoNaPlataforma">
                   <i class="bi bi-check-circle" aria-hidden="true"></i>
@@ -140,9 +141,13 @@
                   </button>
                   <p class="detalhe-erro mt-2 mb-0" x-show="erroPagamento" x-text="erroPagamento"></p>
                 </div>
-                <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="pedido.status === 'AGUARDANDO_ACEITE'">
-                  <i class="bi bi-info-circle" aria-hidden="true"></i>
-                  <span>Depois que a loja aceitar, você pode pagar pelo Mercado Pago ou combinar o pagamento com a loja.</span>
+                <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="mostraPrazoAceite">
+                  <i class="bi bi-clock" aria-hidden="true"></i>
+                  <span x-text="textoPrazoAceite"></span>
+                </p>
+                <p class="carrinho-aviso carrinho-aviso--verde mb-0" x-show="pagamentoEstornado">
+                  <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                  <span x-text="textoEstornado"></span>
                 </p>
                 <p class="carrinho-aviso carrinho-aviso--amarelo mb-0" x-show="mostraCombinar">
                   <i class="bi bi-info-circle" aria-hidden="true"></i>

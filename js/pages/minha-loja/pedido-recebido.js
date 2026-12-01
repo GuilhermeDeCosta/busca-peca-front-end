@@ -87,6 +87,21 @@ function recebidoEm(iso) {
   return `recebido em ${dia} às ${hora}`;
 }
 
+// Prazo de aceite (24 h da criação do pedido, ADR-016 revisado)
+function textoPrazoAceite() {
+  const p = estado.pedido;
+  const limite = dataValida(p?.prazoAceite);
+  if (!limite) return '';
+  const pago = estado.pagamento?.status === 'APROVADO';
+  if (new Date() >= limite) {
+    return 'O prazo de 24 horas para responder terminou. O pedido será cancelado automaticamente'
+      + (pago ? ' e o pagamento, estornado.' : '.');
+  }
+  const [dia, hora] = fmtDataHora.format(limite).split(', ');
+  return `Responda até ${dia} às ${hora}. Sem resposta, o pedido é cancelado sozinho e o estoque volta`
+    + (pago ? '; como o comprador já pagou, o valor é estornado.' : '.');
+}
+
 // "16/10 • 10:15"
 function diaEHora(iso) {
   const d = dataValida(iso);
@@ -215,12 +230,13 @@ function renderizarItens() {
     : html + totais;
 }
 
-// Pagamento pelo Mercado Pago (ADR-016): a loja só acompanha; quem paga é o comprador
+// Pagamento pelo Mercado Pago (ADR-016 revisado): a loja só acompanha; quem paga é o comprador,
+// que pode pagar antes do aceite. Recusa ou prazo vencido estornam o que foi pago.
 function textoPagamento() {
   const pg = estado.pagamento;
   if (!pg) {
     return estado.pedido?.status === 'AGUARDANDO_ACEITE'
-      ? 'Depois do aceite, o comprador pode pagar pelo Mercado Pago'
+      ? 'Ainda não pago pela plataforma; o comprador pode pagar pelo Mercado Pago ou combinar com você'
       : 'A combinar com o comprador';
   }
   const como = ROTULO_METODO_PAGAMENTO[pg.metodo] ? ` (${ROTULO_METODO_PAGAMENTO[pg.metodo]})` : '';
@@ -322,8 +338,11 @@ function renderizarAcoes() {
   const aguardando = st === 'AGUARDANDO_ACEITE';
   const emAndamento = ['ACEITO', 'EM_PREPARACAO', 'PRONTO_RETIRADA', 'EM_ENTREGA'].includes(st);
 
-  // Responder ou recusar
+  // Responder ou recusar, dentro do prazo de 24 h
   $('cartao-responder').hidden = !aguardando || estado.modoRecusa;
+  const prazo = aguardando ? textoPrazoAceite() : '';
+  $('prazo-aceite').hidden = !prazo;
+  $('prazo-aceite').textContent = prazo;
   $('cartao-recusar').hidden = !aguardando || !estado.modoRecusa;
 
   // Após o aceite

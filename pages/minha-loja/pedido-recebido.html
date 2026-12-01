@@ -192,6 +192,7 @@
           <section class="cartao" id="cartao-responder" aria-labelledby="titulo-responder" hidden>
             <h2 class="cartao__titulo" id="titulo-responder">Responder ao pedido</h2>
             <p class="cartao__texto">Confira o estoque físico antes de aceitar. O comprador é avisado da sua decisão.</p>
+            <p class="cartao__texto texto-alerta fw-bold" id="prazo-aceite" hidden></p>
             <div class="d-flex flex-wrap gap-2">
               <button type="button" class="btn btn-verde" id="botao-aceitar" data-acao-pedido>Aceitar pedido</button>
               <button type="button" class="btn btn-contorno-vermelho" id="botao-recusar" data-acao-pedido aria-controls="cartao-recusar">Recusar pedido</button>
@@ -201,7 +202,7 @@
           <!-- Aberto ao clicar em "Recusar pedido" -->
           <section class="cartao" id="cartao-recusar" aria-labelledby="titulo-recusar" hidden>
             <h2 class="cartao__titulo" id="titulo-recusar">Recusar pedido</h2>
-            <p class="cartao__texto">O comprador recebe o motivo e a quantidade volta ao seu estoque.</p>
+            <p class="cartao__texto">O comprador recebe o motivo, a quantidade volta ao seu estoque e, se o pedido foi pago pelo Mercado Pago, o valor é estornado.</p>
             <form id="form-recusa" novalidate>
               <div class="mb-3">
                 <label class="form-label" for="motivo-recusa">Motivo da recusa</label>
@@ -322,7 +323,7 @@
         </div>
       </div>
 
-      <p class="aviso-rodape mt-4 mb-0">Frete é combinado com o comprador. Depois do aceite, o comprador pode pagar pelo Mercado Pago (ambiente de teste) ou combinar o pagamento com você.</p>
+      <p class="aviso-rodape mt-4 mb-0">Frete é combinado com o comprador. O comprador pode pagar pelo Mercado Pago (ambiente de teste) assim que faz o pedido ou combinar com você. Você tem 24 horas para aceitar ou recusar.</p>
     </div>
   </main>
 
